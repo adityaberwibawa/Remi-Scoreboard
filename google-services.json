@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "746966157266",
+    "project_id": "remiscoreboard",
+    "storage_bucket": "remiscoreboard.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:746966157266:android:5c8601744df42719532a0b",
+        "android_client_info": {
+          "package_name": "com.nba.remiscoreboard"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyDlhvh3AehAD4ulMKPc0Ap0-d6IhTY0ZyI"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
