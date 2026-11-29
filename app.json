@@ -92,6 +92,14 @@
           "defaultChannel": "pentungscore-push"
         }
       ],
+      [
+        "expo-build-properties",
+        {
+          "android": {
+            "enableMinifyInReleaseBuilds": false
+          }
+        }
+      ],
       "expo-status-bar"
     ],
     "extra": {
