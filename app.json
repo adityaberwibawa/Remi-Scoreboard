@@ -89,7 +89,7 @@
         "expo-notifications",
         {
           "color": "#34D399",
-          "defaultChannel": "pentungscore-geofence"
+          "defaultChannel": "pentungscore-push"
         }
       ],
       "expo-status-bar"

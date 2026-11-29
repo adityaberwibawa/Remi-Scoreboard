@@ -9,6 +9,30 @@ export interface AccountSnapshot {
   updatedAt: string | null;
 }
 
+export interface RegisterPushTokenInput {
+  expoPushToken: string;
+  deviceId: string;
+  platform: 'ios' | 'android' | 'web' | 'unknown';
+  deviceName?: string | null;
+  appVersion?: string | null;
+}
+
+export interface SendTestPushInput {
+  title: string;
+  body: string;
+  data?: Record<string, unknown>;
+  deviceId?: string;
+}
+
+export interface SendPushResult {
+  ok: boolean;
+  mode?: string;
+  sent: number;
+  failed: number;
+  tickets?: unknown[];
+  errors?: unknown[];
+}
+
 interface AccountApiOptions {
   timeoutMs?: number;
   retryBaseDelayMs?: number;
@@ -53,6 +77,30 @@ export class AccountApi {
       },
     );
     return result.updatedAt;
+  }
+
+  /** Daftarkan/refresh token Expo Push perangkat (idempoten di server). */
+  async registerPushToken(input: RegisterPushTokenInput): Promise<void> {
+    await this.authorizedRequest('/api/push/register', {
+      method: 'POST',
+      body: JSON.stringify(input),
+    });
+  }
+
+  /** Hapus token perangkat saat logout agar tidak menerima notifikasi akun lama. */
+  async unregisterPushToken(deviceId: string): Promise<void> {
+    await this.authorizedRequest('/api/push/register', {
+      method: 'DELETE',
+      body: JSON.stringify({ deviceId }),
+    });
+  }
+
+  /** Kirim notifikasi uji ke perangkat milik akun ini. */
+  async sendTestPush(input: SendTestPushInput): Promise<SendPushResult> {
+    return this.authorizedRequest<SendPushResult>('/api/push/send', {
+      method: 'POST',
+      body: JSON.stringify(input),
+    });
   }
 
   /** Request dengan Bearer token sesi Supabase; sekali percobaan ulang bila token baru terbit. */

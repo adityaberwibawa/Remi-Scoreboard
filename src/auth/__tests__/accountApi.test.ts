@@ -109,4 +109,50 @@ describe('AccountApi', () => {
   it('menolak base URL yang tidak HTTPS', () => {
     expect(() => new AccountApi('http://insecure.test')).toThrow(/HTTPS/);
   });
+
+  it('mendaftarkan token push dengan POST', async () => {
+    fetchMock.mockResolvedValue(jsonResponse({ ok: true }));
+
+    await createApi().registerPushToken({
+      expoPushToken: 'ExponentPushToken[test-token]',
+      deviceId: 'device-12345678',
+      platform: 'android',
+    });
+
+    expect(fetchMock).toHaveBeenCalledWith(
+      `${BASE_URL}/api/push/register`,
+      expect.objectContaining({
+        method: 'POST',
+        body: JSON.stringify({
+          expoPushToken: 'ExponentPushToken[test-token]',
+          deviceId: 'device-12345678',
+          platform: 'android',
+        }),
+      }),
+    );
+  });
+
+  it('mengirim notifikasi uji ke endpoint push', async () => {
+    fetchMock.mockResolvedValue(jsonResponse({ ok: true, sent: 1, failed: 0 }));
+
+    await expect(
+      createApi().sendTestPush({ title: 'Tes', body: 'Halo' }),
+    ).resolves.toMatchObject({ ok: true, sent: 1, failed: 0 });
+
+    expect(fetchMock).toHaveBeenCalledWith(
+      `${BASE_URL}/api/push/send`,
+      expect.objectContaining({ method: 'POST' }),
+    );
+  });
+
+  it('menghapus token perangkat dengan DELETE', async () => {
+    fetchMock.mockResolvedValue(jsonResponse({ ok: true }));
+
+    await createApi().unregisterPushToken('device-12345678');
+
+    expect(fetchMock).toHaveBeenCalledWith(
+      `${BASE_URL}/api/push/register`,
+      expect.objectContaining({ method: 'DELETE' }),
+    );
+  });
 });

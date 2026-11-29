@@ -1,48 +1,15 @@
 import { Platform } from 'react-native';
 import * as Notifications from 'expo-notifications';
 import type { GeofenceEvent } from '../types';
+import {
+  getNotificationPermissionAsync,
+  requestNotificationPermissionAsync,
+  type NotificationPermission,
+} from '../notifications/permissions';
 
 export const GEOFENCE_CHANNEL_ID = 'pentungscore-geofence';
 
-export type GeofenceNotificationPermission =
-  | 'granted'
-  | 'denied'
-  | 'undetermined'
-  | 'unavailable';
-
-// Nilai enum iOS/Android dihindari sebagai member namespace karena
-// import/namespace tidak mengenali re-export tipe dari expo-notifications.
-const IOS_AUTHORIZED_STATUS = 2;
-const IOS_PROVISIONAL_STATUS = 3;
-
-function permissionFromSettings(
-  settings: Notifications.NotificationPermissionsStatus,
-): GeofenceNotificationPermission {
-  const iosStatus = Number(settings.ios?.status);
-  if (
-    settings.granted ||
-    iosStatus === IOS_AUTHORIZED_STATUS ||
-    iosStatus === IOS_PROVISIONAL_STATUS
-  ) {
-    return 'granted';
-  }
-  return settings.status === 'denied' ? 'denied' : 'undetermined';
-}
-
-if (Platform.OS !== 'web') {
-  try {
-    Notifications.setNotificationHandler({
-      handleNotification: async () => ({
-        shouldShowBanner: true,
-        shouldShowList: true,
-        shouldPlaySound: true,
-        shouldSetBadge: false,
-      }),
-    });
-  } catch {
-    // Modul notifikasi tidak tersedia pada beberapa lingkungan pengembangan.
-  }
-}
+export type GeofenceNotificationPermission = NotificationPermission;
 
 /** Buat channel Android sebelum meminta izin POST_NOTIFICATIONS. */
 export async function ensureGeofenceNotificationChannelAsync(): Promise<void> {
@@ -62,35 +29,13 @@ export async function ensureGeofenceNotificationChannelAsync(): Promise<void> {
 }
 
 export async function getGeofenceNotificationPermissionAsync(): Promise<GeofenceNotificationPermission> {
-  if (Platform.OS === 'web') return 'unavailable';
-  try {
-    const settings = await Notifications.getPermissionsAsync();
-    return permissionFromSettings(settings);
-  } catch {
-    return 'unavailable';
-  }
+  return getNotificationPermissionAsync();
 }
 
 export async function requestGeofenceNotificationPermissionAsync(): Promise<GeofenceNotificationPermission> {
   if (Platform.OS === 'web') return 'unavailable';
-  try {
-    await ensureGeofenceNotificationChannelAsync();
-    const current = await Notifications.getPermissionsAsync();
-    const existing = permissionFromSettings(current);
-    if (existing === 'granted') return existing;
-    if (!current.canAskAgain) return existing;
-
-    const requested = await Notifications.requestPermissionsAsync({
-      ios: {
-        allowAlert: true,
-        allowBadge: false,
-        allowSound: true,
-      },
-    });
-    return permissionFromSettings(requested);
-  } catch {
-    return 'unavailable';
-  }
+  await ensureGeofenceNotificationChannelAsync();
+  return requestNotificationPermissionAsync();
 }
 
 /** Kirim notifikasi lokal; kegagalan tidak boleh mengganggu pencatatan riwayat. */
