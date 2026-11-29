@@ -20,6 +20,7 @@
     },
     "android": {
       "package": "com.nba.remiscoreboard",
+      "googleServicesFile": "./google-services.json",
       "adaptiveIcon": {
         "backgroundColor": "#101415",
         "foregroundImage": "./assets/icon.png"
