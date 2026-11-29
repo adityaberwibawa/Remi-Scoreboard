@@ -26,8 +26,14 @@ import { NetworkBanner } from '../components/NetworkBanner';
 import { StatusBanner } from '../components/StatusBanner';
 import '../location/geofenceTask';
 import { ensureGeofenceNotificationChannelAsync } from '../location/geofenceNotifications';
+import { configureNotificationHandler } from '../notifications/setup';
+import { useNotificationBridge } from '../notifications/useNotificationBridge';
+import { usePushRegistration } from '../notifications/usePushRegistration';
 
 SplashScreen.preventAutoHideAsync().catch(() => undefined);
+
+// Handler foreground dipasang sekali, sebelum root layout merender layar apa pun.
+configureNotificationHandler();
 
 /** Fallback level rute: menangkap error render agar aplikasi tidak menjadi layar putih. */
 export function ErrorBoundary({ error, retry }: ErrorBoundaryProps) {
@@ -129,6 +135,21 @@ function RootNavigator() {
     locked,
     segKey,
   ]);
+
+  // Didaftarkan setelah guard agar redirect login/PIN menang lebih dulu,
+  // lalu route dari notifikasi diterapkan setelah state benar-benar siap.
+  usePushRegistration();
+  useNotificationBridge({
+    ready,
+    loadError,
+    authReady,
+    navReady: Boolean(navReady),
+    sessionLoading,
+    configured,
+    signedIn: sessionStatus === 'signedIn',
+    hasPin,
+    locked,
+  });
 
   useEffect(() => {
     if ((fontsLoaded || fontError) && ready && authReady && !sessionLoading) {

@@ -1,5 +1,13 @@
 import { useState } from 'react';
-import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
+import {
+  KeyboardAvoidingView,
+  Linking,
+  Platform,
+  ScrollView,
+  StyleSheet,
+  Text,
+  View,
+} from 'react-native';
 import { MaterialIcons } from '@expo/vector-icons';
 import { router } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -12,12 +20,18 @@ import { AppHeader } from '../../components/AppHeader';
 import { ConfirmSheet } from '../../components/ConfirmSheet';
 import { StatusBanner } from '../../components/StatusBanner';
 import { useNetworkStatus } from '../../hooks/useNetworkStatus';
+import {
+  registerPushForCurrentUser,
+  sendTestPushNotification,
+  unregisterPushForCurrentUser,
+} from '../../notifications/registration';
+import { useNotificationStore, type PushStatus } from '../../notifications/store';
 import { parseSnapshot } from '../../sync/snapshot';
 import type { Snapshot } from '../../sync/snapshot';
 import { Colors, Common, FontFamily, Radius, Soft } from '../../theme';
 import { useStore } from '../../store';
 
-type BusyAction = 'logout' | 'backup' | 'restore' | null;
+type BusyAction = 'logout' | 'backup' | 'restore' | 'push' | 'testPush' | null;
 type ConfirmAction = 'logout' | 'backup' | 'restore' | 'applyRestore' | null;
 
 /** Instance API cadangan cloud; null bila build tidak punya URL backend yang valid. */
@@ -37,6 +51,40 @@ function formatDate(iso: string | null): string {
   return date.toLocaleString('id-ID', { dateStyle: 'medium', timeStyle: 'short' });
 }
 
+function pushUnsupportedHint(reason: string): string {
+  switch (reason) {
+    case 'expo-go':
+      return 'Notifikasi push membutuhkan development build, bukan Expo Go.';
+    case 'emulator':
+      return 'Notifikasi push tidak didaftarkan di emulator. Gunakan perangkat fisik.';
+    case 'no-project-id':
+      return 'Project ID EAS tidak ditemukan di app.json.';
+    case 'no-backend':
+      return 'URL backend belum dikonfigurasi (EXPO_PUBLIC_API_URL).';
+    case 'web':
+      return 'Notifikasi push tidak tersedia di web.';
+    default:
+      return 'Modul notifikasi tidak tersedia di perangkat ini.';
+  }
+}
+
+function pushStatusText(status: PushStatus): string {
+  switch (status.kind) {
+    case 'registering':
+      return 'Mendaftarkan perangkat…';
+    case 'registered':
+      return 'Aktif — perangkat ini terdaftar untuk notifikasi.';
+    case 'denied':
+      return 'Izin notifikasi ditolak. Aktifkan dari pengaturan perangkat.';
+    case 'unsupported':
+      return pushUnsupportedHint(status.reason);
+    case 'error':
+      return `Belum terdaftar: ${status.message}`;
+    default:
+      return 'Belum terdaftar. Tekan Aktifkan Notifikasi untuk memulai.';
+  }
+}
+
 /** Tab Akun: profil sesi Supabase, keluar, serta cadangkan & pulihkan snapshot cloud. */
 export default function AccountScreen() {
   const insets = useSafeAreaInsets();
@@ -46,6 +94,9 @@ export default function AccountScreen() {
   const sessions = useStore((s) => s.sessions);
   const applySnapshot = useStore((s) => s.applySnapshot);
   const { configured, status, user, signOut } = useAuthSession();
+  const pushStatus = useNotificationStore((s) => s.pushStatus);
+  const lastNotification = useNotificationStore((s) => s.lastNotification);
+  const resetNotificationState = useNotificationStore((s) => s.resetNotificationState);
 
   const [busyAction, setBusyAction] = useState<BusyAction>(null);
   const [error, setError] = useState<string | null>(null);
@@ -65,12 +116,61 @@ export default function AccountScreen() {
     setError(null);
     setNotice(null);
     try {
+      // Lepas token perangkat sebelum sesi dicabut agar akun lama tidak
+      // menerima notifikasi di perangkat bersama.
+      if (pushStatus.kind === 'registered') {
+        await unregisterPushForCurrentUser(pushStatus.deviceId);
+      }
       await signOut();
       // Sesi berakhir → guard root mengalihkan ke layar masuk.
     } catch (e) {
       setError(apiErrorMessage(e, 'Gagal keluar. Coba lagi.'));
     } finally {
       setLastSynced(null);
+      resetNotificationState();
+      setBusyAction(null);
+    }
+  };
+
+  const doEnablePush = async () => {
+    setBusyAction('push');
+    setError(null);
+    setNotice(null);
+    try {
+      const result = await registerPushForCurrentUser({ force: true });
+      if (result.kind === 'registered') {
+        setNotice('Notifikasi aktif untuk perangkat ini.');
+      } else if (result.kind === 'denied') {
+        setError('Izin notifikasi ditolak. Aktifkan lewat pengaturan perangkat.');
+      } else if (result.kind === 'unsupported') {
+        setError(pushUnsupportedHint(result.reason));
+      } else if (result.kind === 'error') {
+        setError(result.message);
+      }
+    } finally {
+      setBusyAction(null);
+    }
+  };
+
+  const doSendTestPush = async () => {
+    if (offline) return;
+    setBusyAction('testPush');
+    setError(null);
+    setNotice(null);
+    try {
+      const result = await sendTestPushNotification({
+        title: 'Tes PentungScore',
+        body: 'Notifikasi uji berhasil dikirim dari backend.',
+        data: { url: '/(tabs)/saved' },
+      });
+      setNotice(
+        `Notifikasi uji terkirim ke ${result.sent} perangkat${
+          result.failed > 0 ? `, ${result.failed} gagal` : ''
+        }.`,
+      );
+    } catch (e) {
+      setError(apiErrorMessage(e, 'Gagal mengirim notifikasi uji. Coba lagi.'));
+    } finally {
       setBusyAction(null);
     }
   };
@@ -210,6 +310,64 @@ export default function AccountScreen() {
                       <Text style={styles.badgeText}>Masuk</Text>
                     </View>
                   </View>
+                </View>
+
+                <View style={styles.card}>
+                  <Text accessibilityRole="header" style={styles.cardTitle}>
+                    Notifikasi
+                  </Text>
+                  <Text style={styles.mutedText}>{pushStatusText(pushStatus)}</Text>
+
+                  {lastNotification ? (
+                    <View style={styles.notificationPreview}>
+                      <Text style={styles.notificationTitle}>
+                        {lastNotification.title || 'Notifikasi'}
+                      </Text>
+                      {lastNotification.body ? (
+                        <Text style={styles.mutedText}>{lastNotification.body}</Text>
+                      ) : null}
+                      <Text style={styles.notificationMeta}>
+                        {formatDate(lastNotification.receivedAt)}
+                      </Text>
+                    </View>
+                  ) : null}
+
+                  <AppButton
+                    label="Aktifkan Notifikasi"
+                    loading={busyAction === 'push'}
+                    loadingLabel="Mendaftarkan…"
+                    disabled={busy || offline}
+                    disabledReason={
+                      offline
+                        ? 'Pendaftaran notifikasi butuh koneksi internet.'
+                        : 'Tunggu proses sebelumnya selesai.'
+                    }
+                    onPress={doEnablePush}
+                  />
+                  <AppButton
+                    label="Kirim Notifikasi Uji"
+                    variant="ghost"
+                    loading={busyAction === 'testPush'}
+                    loadingLabel="Mengirim…"
+                    disabled={busy || offline || pushStatus.kind !== 'registered'}
+                    disabledReason={
+                      offline
+                        ? 'Pengiriman notifikasi butuh koneksi internet.'
+                        : pushStatus.kind !== 'registered'
+                          ? 'Aktifkan notifikasi terlebih dahulu.'
+                          : 'Tunggu proses sebelumnya selesai.'
+                    }
+                    onPress={doSendTestPush}
+                  />
+                  {pushStatus.kind === 'denied' ? (
+                    <AppButton
+                      label="Buka Pengaturan"
+                      variant="ghost"
+                      onPress={() => {
+                        void Linking.openSettings();
+                      }}
+                    />
+                  ) : null}
                 </View>
 
                 <View style={styles.card}>
@@ -365,6 +523,16 @@ const styles = StyleSheet.create({
     paddingVertical: 4,
   },
   badgeText: { color: Colors.accent, fontFamily: FontFamily.bodySemi, fontSize: 11 },
+  notificationPreview: {
+    backgroundColor: Colors.base,
+    borderWidth: 1,
+    borderColor: Colors.border,
+    borderRadius: Radius.md,
+    padding: 10,
+    gap: 4,
+  },
+  notificationTitle: { color: Colors.ink, fontFamily: FontFamily.bodySemi, fontSize: 13 },
+  notificationMeta: { color: Colors.muted, fontFamily: FontFamily.body, fontSize: 11 },
   infoCard: {
     backgroundColor: Colors.base,
     borderWidth: 1,
