@@ -55,8 +55,8 @@ export default function TabsLayout() {
       <Tabs.Screen
         name="account"
         options={{
-          title: 'Akun',
-          tabBarAccessibilityLabel: 'Tab Akun',
+          title: 'Profil',
+          tabBarAccessibilityLabel: 'Tab Profil',
           tabBarIcon: ({ color, size }) => (
             <MaterialIcons name="person" size={size} color={color as string} />
           ),
