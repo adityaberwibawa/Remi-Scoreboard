@@ -28,7 +28,6 @@ import {
   validateTargetScore,
 } from '../scoring';
 import { useStore } from '../store';
-import { useProfileStore } from '../profile/store';
 
 export default function CreateScreen() {
   const insets = useSafeAreaInsets();
@@ -36,8 +35,6 @@ export default function CreateScreen() {
   const sessions = useStore((s) => s.sessions);
   const addPlayer = useStore((s) => s.addPlayer);
   const createSession = useStore((s) => s.createSession);
-  const profileTargetEnabled = useProfileStore((s) => s.targetScoreEnabled);
-  const profileTargetScore = useProfileStore((s) => s.targetScore);
   const params = useLocalSearchParams<{
     title?: string;
     minPlayers?: string;
@@ -50,13 +47,9 @@ export default function CreateScreen() {
   const templateMinPlayers = Number.isFinite(parsedMin)
     ? Math.min(MAX_PLAYERS, Math.max(MIN_PLAYERS, parsedMin))
     : MIN_PLAYERS;
-  const defaultTargetEnabled =
-    typeof params.targetEnabled === 'string'
-      ? params.targetEnabled !== '0'
-      : profileTargetEnabled;
+  const defaultTargetEnabled = params.targetEnabled !== '0';
   const parsedTarget = Number.parseInt(String(params.targetScore ?? ''), 10);
-  const defaultTarget =
-    Number.isFinite(parsedTarget) && parsedTarget > 0 ? parsedTarget : profileTargetScore;
+  const defaultTarget = Number.isFinite(parsedTarget) && parsedTarget > 0 ? parsedTarget : 500;
 
   const [title, setTitle] = useState(templateTitle);
   const [quickName, setQuickName] = useState('');
