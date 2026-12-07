@@ -6,9 +6,11 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AppHeader } from '../../components/AppHeader';
 import { DataErrorBanner } from '../../components/DataErrorBanner';
 import { EmptyState } from '../../components/EmptyState';
+import { PlayerAvatar } from '../../components/PlayerAvatar';
 import { SessionCard } from '../../components/SessionCard';
 import { TemplateSection } from '../../components/TemplateSection';
 import { useSessionTemplates } from '../../api/useSessionTemplates';
+import { usePreferences } from '../../preferences/store';
 import { Colors, Common, FontFamily, Radius } from '../../theme';
 import { useStore } from '../../store';
 
@@ -17,6 +19,8 @@ export default function HomeScreen() {
   const players = useStore((s) => s.players);
   const sessions = useStore((s) => s.sessions);
   const loadAll = useStore((s) => s.loadAll);
+  const displayName = usePreferences((s) => s.displayName);
+  const showGreeting = usePreferences((s) => s.showGreeting);
   const { templates, loading, refreshing, error, source, cachedAt, retry } = useSessionTemplates();
   const ongoing = sessions.find((s) => s.status === 'ongoing');
 
@@ -28,11 +32,30 @@ export default function HomeScreen() {
 
   return (
     <View style={Common.screen}>
-      <AppHeader title="PentungScore" subtitle="Pencatat skor kartu" />
+      <AppHeader title="PentungScore" subtitle={`Halo, ${displayName}`} />
       <DataErrorBanner />
       <ScrollView
         contentContainerStyle={[styles.list, { paddingBottom: insets.bottom + 24 }]}>
         <View style={Common.content}>
+          {showGreeting ? (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={`Buka profil ${displayName}`}
+              accessibilityHint="Ubah nama tampilan yang sama di Home, Profil, dan Pengaturan"
+              onPress={() => router.push('/profile')}
+              style={styles.greeting}>
+              <PlayerAvatar
+                name={displayName}
+                avatar={{ type: 'initials', colorStyle: 'emerald' }}
+                size={44}
+              />
+              <View style={styles.greetingText}>
+                <Text style={styles.greetingTitle}>Halo, {displayName}!</Text>
+                <Text style={styles.greetingSub}>Siap mencatat skor ronde hari ini?</Text>
+              </View>
+              <MaterialIcons name="edit" size={18} color={Colors.accent} />
+            </Pressable>
+          ) : null}
           <View style={styles.ctaGroup}>
             <Pressable
               accessibilityRole="button"
@@ -119,6 +142,20 @@ export default function HomeScreen() {
 
 const styles = StyleSheet.create({
   list: { paddingHorizontal: 16, paddingTop: 16, gap: 16 },
+  greeting: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    backgroundColor: Colors.card,
+    borderWidth: 1,
+    borderColor: Colors.border,
+    borderRadius: Radius.lg,
+    padding: 12,
+    marginBottom: 12,
+  },
+  greetingText: { flex: 1 },
+  greetingTitle: { color: Colors.ink, fontFamily: FontFamily.display, fontSize: 16 },
+  greetingSub: { color: Colors.muted, fontFamily: FontFamily.body, fontSize: 12, marginTop: 2 },
   ctaGroup: { gap: 12 },
   primaryCta: {
     backgroundColor: Colors.accent,

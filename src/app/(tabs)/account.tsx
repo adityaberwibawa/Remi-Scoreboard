@@ -3,6 +3,7 @@ import {
   KeyboardAvoidingView,
   Linking,
   Platform,
+  Pressable,
   ScrollView,
   StyleSheet,
   Text,
@@ -271,6 +272,43 @@ export default function AccountScreen() {
             {error ? <StatusBanner tone="error" text={error} style={styles.banner} /> : null}
             {notice ? <StatusBanner tone="success" text={notice} style={styles.banner} /> : null}
 
+            <View style={styles.card}>
+              <Text accessibilityRole="header" style={styles.cardTitle}>
+                Profil & Pengaturan
+              </Text>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Buka Profil"
+                accessibilityHint="Ubah nama tampilan yang dipakai Home, Profil, dan Pengaturan"
+                onPress={() => router.push('/profile')}
+                style={styles.linkRow}>
+                <View style={styles.linkIcon}>
+                  <MaterialIcons name="person" size={20} color={Colors.accent} />
+                </View>
+                <View style={styles.flex}>
+                  <Text style={styles.linkTitle}>Profil</Text>
+                  <Text style={styles.mutedText}>Nama tampilan dan avatar inisial.</Text>
+                </View>
+                <MaterialIcons name="chevron-right" size={22} color={Colors.muted} />
+              </Pressable>
+              <View style={styles.rowDivider} />
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Buka Pengaturan"
+                accessibilityHint="Atur sapaan Home, kunci otomatis, dan lihat waktu aktif terakhir"
+                onPress={() => router.push('/settings')}
+                style={styles.linkRow}>
+                <View style={styles.linkIcon}>
+                  <MaterialIcons name="settings" size={20} color={Colors.accent} />
+                </View>
+                <View style={styles.flex}>
+                  <Text style={styles.linkTitle}>Pengaturan</Text>
+                  <Text style={styles.mutedText}>Preferensi tersimpan di perangkat.</Text>
+                </View>
+                <MaterialIcons name="chevron-right" size={22} color={Colors.muted} />
+              </Pressable>
+            </View>
+
             {!configured ? (
               <View style={styles.card}>
                 <Text accessibilityRole="header" style={styles.cardTitle}>
@@ -505,6 +543,17 @@ const styles = StyleSheet.create({
   cardTitle: { color: Colors.ink, fontFamily: FontFamily.display, fontSize: 16 },
   mutedText: { color: Colors.muted, fontFamily: FontFamily.body, fontSize: 13, lineHeight: 19 },
   banner: { marginBottom: 12 },
+  linkRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  linkIcon: {
+    width: 40,
+    height: 40,
+    borderRadius: 10,
+    backgroundColor: Colors.raised,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  linkTitle: { color: Colors.ink, fontFamily: FontFamily.bodySemi, fontSize: 15 },
+  rowDivider: { height: 1, backgroundColor: Colors.border },
   profileRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   profileIcon: {
     width: 48,

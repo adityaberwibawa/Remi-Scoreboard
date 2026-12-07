@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { ActivityIndicator, AppState, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
 import {
   router,
   SplashScreen,
@@ -19,6 +19,8 @@ import { SpaceGrotesk_700Bold } from '@expo-google-fonts/space-grotesk';
 import { StatusBar } from 'expo-status-bar';
 import { Colors } from '../theme';
 import { useStore } from '../store';
+import { usePreferences } from '../preferences/store';
+import { useAppLifecycle } from '../hooks/useAppLifecycle';
 import { useAuth } from '../auth/useAuth';
 import { AuthProvider, useAuthSession } from '../auth/AuthContext';
 import { AppButton } from '../components/AppButton';
@@ -73,8 +75,7 @@ function RootNavigator() {
   const authReady = useAuth((s) => s.initialized);
   const hasPin = useAuth((s) => s.hasPin);
   const locked = useAuth((s) => s.locked);
-  const markBackground = useAuth((s) => s.markBackground);
-  const checkAutoLock = useAuth((s) => s.checkAutoLock);
+  const preferencesHydrated = usePreferences((s) => s.hydrated);
   const { configured, status: sessionStatus } = useAuthSession();
   const sessionLoading = configured && sessionStatus === 'loading';
 
@@ -90,13 +91,8 @@ function RootNavigator() {
     authInit().catch(() => undefined);
   }, [authInit]);
 
-  useEffect(() => {
-    const sub = AppState.addEventListener('change', (state) => {
-      if (state === 'background') markBackground();
-      if (state === 'active') checkAutoLock();
-    });
-    return () => sub.remove();
-  }, [markBackground, checkAutoLock]);
+  // Satu listener AppState untuk auto-lock, pencatatan waktu aktif, dan refresh data.
+  useAppLifecycle();
 
   useEffect(() => {
     if (!authReady || !ready || !navReady || loadError || sessionLoading) return;
@@ -152,12 +148,12 @@ function RootNavigator() {
   });
 
   useEffect(() => {
-    if ((fontsLoaded || fontError) && ready && authReady && !sessionLoading) {
+    if ((fontsLoaded || fontError) && ready && authReady && preferencesHydrated && !sessionLoading) {
       SplashScreen.hideAsync().catch(() => undefined);
     }
-  }, [fontsLoaded, fontError, ready, authReady, sessionLoading]);
+  }, [fontsLoaded, fontError, ready, authReady, preferencesHydrated, sessionLoading]);
 
-  if ((!fontsLoaded && !fontError) || !ready || !authReady || sessionLoading) {
+  if ((!fontsLoaded && !fontError) || !ready || !authReady || !preferencesHydrated || sessionLoading) {
     return (
       <View style={styles.loading}>
         <ActivityIndicator
@@ -209,6 +205,14 @@ function RootNavigator() {
           />
           <Stack.Screen
             name="game/[id]"
+            options={{ presentation: 'card', gestureEnabled: true }}
+          />
+          <Stack.Screen
+            name="profile"
+            options={{ presentation: 'card', gestureEnabled: true }}
+          />
+          <Stack.Screen
+            name="settings"
             options={{ presentation: 'card', gestureEnabled: true }}
           />
         </Stack>
