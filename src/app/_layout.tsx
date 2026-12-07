@@ -19,8 +19,6 @@ import { SpaceGrotesk_700Bold } from '@expo-google-fonts/space-grotesk';
 import { StatusBar } from 'expo-status-bar';
 import { Colors } from '../theme';
 import { useStore } from '../store';
-import { useProfileStore } from '../profile/store';
-import { useProfileLifecycle } from '../profile/useProfileLifecycle';
 import { useAuth } from '../auth/useAuth';
 import { AuthProvider, useAuthSession } from '../auth/AuthContext';
 import { AppButton } from '../components/AppButton';
@@ -68,8 +66,6 @@ function RootNavigator() {
   const hasLoadedOnce = useStore((s) => s.hasLoadedOnce);
   const loadError = useStore((s) => s.loadError);
   const loadAll = useStore((s) => s.loadAll);
-  const profileHydrated = useProfileStore((s) => s.hydrated);
-  const hydrateProfile = useProfileStore((s) => s.hydrate);
   const segments = useSegments();
   const navReady = useRootNavigationState()?.key;
   const segKey = segments.join('/');
@@ -82,15 +78,9 @@ function RootNavigator() {
   const { configured, status: sessionStatus } = useAuthSession();
   const sessionLoading = configured && sessionStatus === 'loading';
 
-  useProfileLifecycle();
-
   useEffect(() => {
     loadAll().catch(() => undefined);
   }, [loadAll]);
-
-  useEffect(() => {
-    void hydrateProfile();
-  }, [hydrateProfile]);
 
   useEffect(() => {
     void ensureGeofenceNotificationChannelAsync();
@@ -162,12 +152,12 @@ function RootNavigator() {
   });
 
   useEffect(() => {
-    if ((fontsLoaded || fontError) && ready && authReady && profileHydrated && !sessionLoading) {
+    if ((fontsLoaded || fontError) && ready && authReady && !sessionLoading) {
       SplashScreen.hideAsync().catch(() => undefined);
     }
-  }, [fontsLoaded, fontError, ready, authReady, profileHydrated, sessionLoading]);
+  }, [fontsLoaded, fontError, ready, authReady, sessionLoading]);
 
-  if ((!fontsLoaded && !fontError) || !ready || !authReady || !profileHydrated || sessionLoading) {
+  if ((!fontsLoaded && !fontError) || !ready || !authReady || sessionLoading) {
     return (
       <View style={styles.loading}>
         <ActivityIndicator
@@ -215,10 +205,6 @@ function RootNavigator() {
           <Stack.Screen name="(public)" />
           <Stack.Screen
             name="create"
-            options={{ presentation: 'card', gestureEnabled: true }}
-          />
-          <Stack.Screen
-            name="settings"
             options={{ presentation: 'card', gestureEnabled: true }}
           />
           <Stack.Screen

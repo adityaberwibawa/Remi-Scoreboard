@@ -6,7 +6,6 @@ import {
   ScrollView,
   StyleSheet,
   Text,
-  TextInput,
   View,
 } from 'react-native';
 import { MaterialIcons } from '@expo/vector-icons';
@@ -19,7 +18,6 @@ import { getDisplayName, useAuthSession } from '../../auth/AuthContext';
 import { AppButton } from '../../components/AppButton';
 import { AppHeader } from '../../components/AppHeader';
 import { ConfirmSheet } from '../../components/ConfirmSheet';
-import { PlayerAvatar } from '../../components/PlayerAvatar';
 import { StatusBanner } from '../../components/StatusBanner';
 import { useNetworkStatus } from '../../hooks/useNetworkStatus';
 import {
@@ -28,11 +26,9 @@ import {
   unregisterPushForCurrentUser,
 } from '../../notifications/registration';
 import { useNotificationStore, type PushStatus } from '../../notifications/store';
-import { MAX_PROFILE_NAME_LENGTH, profileNameOrFallback } from '../../profile/model';
-import { useProfileStore } from '../../profile/store';
 import { parseSnapshot } from '../../sync/snapshot';
 import type { Snapshot } from '../../sync/snapshot';
-import { Colors, Common, FontFamily, MIN_TOUCH, Radius, Soft } from '../../theme';
+import { Colors, Common, FontFamily, Radius, Soft } from '../../theme';
 import { useStore } from '../../store';
 
 type BusyAction = 'logout' | 'backup' | 'restore' | 'push' | 'testPush' | null;
@@ -97,11 +93,6 @@ export default function AccountScreen() {
   const players = useStore((s) => s.players);
   const sessions = useStore((s) => s.sessions);
   const applySnapshot = useStore((s) => s.applySnapshot);
-  const displayName = useProfileStore((s) => s.displayName);
-  const setDisplayName = useProfileStore((s) => s.setDisplayName);
-  const profileUpdatedAt = useProfileStore((s) => s.updatedAt);
-  const profileSaveError = useProfileStore((s) => s.saveError);
-  const flushProfile = useProfileStore((s) => s.flush);
   const { configured, status, user, signOut } = useAuthSession();
   const pushStatus = useNotificationStore((s) => s.pushStatus);
   const lastNotification = useNotificationStore((s) => s.lastNotification);
@@ -262,7 +253,7 @@ export default function AccountScreen() {
 
   return (
     <View style={Common.screen}>
-      <AppHeader title="Profil" subtitle="Profil pengguna & akun cloud" />
+      <AppHeader title="Akun" subtitle="Cadangan cloud untuk pemain & sesi" />
       <KeyboardAvoidingView
         style={styles.flex}
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
@@ -280,57 +271,10 @@ export default function AccountScreen() {
             {error ? <StatusBanner tone="error" text={error} style={styles.banner} /> : null}
             {notice ? <StatusBanner tone="success" text={notice} style={styles.banner} /> : null}
 
-            <View style={styles.card}>
-              <Text accessibilityRole="header" style={styles.cardTitle}>
-                Profil Pengguna
-              </Text>
-              <Text style={styles.mutedText}>
-                Nama ini tampil di Home, Profil, dan Pengaturan.
-              </Text>
-              <View style={styles.profileEditRow}>
-                <PlayerAvatar
-                  name={profileNameOrFallback(displayName)}
-                  avatar={{ type: 'initials', colorStyle: 'emerald' }}
-                  size={44}
-                />
-                <TextInput
-                  accessibilityLabel="Nama tampilan profil"
-                  accessibilityHint="Nama ini juga tampil di Home dan Pengaturan"
-                  value={displayName}
-                  onChangeText={setDisplayName}
-                  onBlur={() => {
-                    void flushProfile();
-                  }}
-                  maxLength={MAX_PROFILE_NAME_LENGTH}
-                  autoCapitalize="words"
-                  returnKeyType="done"
-                  placeholder="Nama tampilan"
-                  placeholderTextColor={Colors.muted}
-                  style={[styles.input, styles.flex]}
-                />
-              </View>
-              {profileSaveError ? (
-                <Text accessibilityRole="alert" style={styles.fieldError}>
-                  {profileSaveError}
-                </Text>
-              ) : (
-                <Text style={styles.mutedText}>
-                  {profileUpdatedAt
-                    ? `Tersimpan otomatis ${formatDate(profileUpdatedAt)}.`
-                    : 'Nama disimpan otomatis di perangkat.'}
-                </Text>
-              )}
-              <AppButton
-                label="Buka Pengaturan"
-                variant="ghost"
-                onPress={() => router.push('/settings')}
-              />
-            </View>
-
             {!configured ? (
               <View style={styles.card}>
                 <Text accessibilityRole="header" style={styles.cardTitle}>
-                  Fitur akun cloud belum aktif
+                  Fitur akun belum aktif
                 </Text>
                 <Text style={styles.mutedText}>
                   Build ini tidak memiliki konfigurasi Supabase. Atur
@@ -354,9 +298,6 @@ export default function AccountScreen() {
             ) : (
               <>
                 <View style={styles.card}>
-                  <Text accessibilityRole="header" style={styles.cardTitle}>
-                    Akun Cloud
-                  </Text>
                   <View style={styles.profileRow}>
                     <View style={styles.profileIcon}>
                       <MaterialIcons name="person" size={26} color={Colors.accent} />
@@ -564,19 +505,6 @@ const styles = StyleSheet.create({
   cardTitle: { color: Colors.ink, fontFamily: FontFamily.display, fontSize: 16 },
   mutedText: { color: Colors.muted, fontFamily: FontFamily.body, fontSize: 13, lineHeight: 19 },
   banner: { marginBottom: 12 },
-  profileEditRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
-  input: {
-    minHeight: MIN_TOUCH,
-    backgroundColor: Colors.raised,
-    borderWidth: 1,
-    borderColor: Colors.border,
-    borderRadius: Radius.md,
-    color: Colors.ink,
-    fontFamily: FontFamily.body,
-    fontSize: 15,
-    paddingHorizontal: 12,
-  },
-  fieldError: { color: Colors.danger, fontFamily: FontFamily.bodyMedium, fontSize: 13 },
   profileRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   profileIcon: {
     width: 48,
