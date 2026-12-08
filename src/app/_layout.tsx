@@ -25,6 +25,7 @@ import { useAuth } from '../auth/useAuth';
 import { AuthProvider, useAuthSession } from '../auth/AuthContext';
 import { AppButton } from '../components/AppButton';
 import { NetworkBanner } from '../components/NetworkBanner';
+import { PerfOverlay } from '../components/PerfOverlay';
 import { StatusBanner } from '../components/StatusBanner';
 import '../location/geofenceTask';
 import { ensureGeofenceNotificationChannelAsync } from '../location/geofenceNotifications';
@@ -225,8 +226,13 @@ function RootNavigator() {
             name="game/[id]"
             options={{ presentation: 'card', gestureEnabled: true }}
           />
+          <Stack.Screen
+            name="performance"
+            options={{ presentation: 'card', gestureEnabled: true }}
+          />
         </Stack>
         <NetworkBanner />
+        <PerfOverlay />
       </View>
     </>
   );

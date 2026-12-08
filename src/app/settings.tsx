@@ -9,6 +9,7 @@ import {
   View,
 } from 'react-native';
 import { MaterialIcons } from '@expo/vector-icons';
+import { router } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AppHeader } from '../components/AppHeader';
 import { PlayerAvatar } from '../components/PlayerAvatar';
@@ -27,7 +28,7 @@ import {
   validateTargetScore,
 } from '../scoring';
 import { useStore } from '../store';
-import { Colors, Common, FontFamily, MIN_TOUCH, Radius } from '../theme';
+import { Colors, Common, FontFamily, MIN_TOUCH, Radius, Soft } from '../theme';
 
 function formatMoment(iso: string | null): string {
   if (!iso) return '—';
@@ -227,6 +228,31 @@ export default function SettingsScreen() {
               </Text>
             </View>
           </View>
+
+          <View style={styles.card}>
+            <Text accessibilityRole="header" style={styles.cardTitle}>
+              Performa & Diagnostik
+            </Text>
+            <Text style={styles.mutedText}>
+              Ukur FPS, estimasi CPU, RAM, dan jumlah render komponen untuk baseline serta
+              perbandingan sesudah optimasi.
+            </Text>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Buka Monitor Performa"
+              accessibilityHint="Menampilkan alat ukur FPS, CPU, RAM, dan render komponen"
+              onPress={() => router.push('/performance')}
+              style={styles.linkRow}>
+              <View style={styles.linkIcon}>
+                <MaterialIcons name="speed" size={20} color={Colors.accent} />
+              </View>
+              <View style={styles.linkInfo}>
+                <Text style={styles.linkTitle}>Buka Monitor Performa</Text>
+                <Text style={styles.mutedText}>Baseline Sprint 11 & hasil sesudah</Text>
+              </View>
+              <MaterialIcons name="chevron-right" size={22} color={Colors.muted} />
+            </Pressable>
+          </View>
         </View>
       </ScrollView>
     </View>
@@ -310,4 +336,25 @@ const styles = StyleSheet.create({
     fontSize: 12,
     lineHeight: 18,
   },
+  linkRow: {
+    minHeight: MIN_TOUCH,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    backgroundColor: Colors.raised,
+    borderWidth: 1,
+    borderColor: Colors.border,
+    borderRadius: Radius.md,
+    padding: 12,
+  },
+  linkIcon: {
+    width: 36,
+    height: 36,
+    borderRadius: 10,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: Soft.accentSoft,
+  },
+  linkInfo: { flex: 1, gap: 2 },
+  linkTitle: { color: Colors.ink, fontFamily: FontFamily.bodySemi, fontSize: 14 },
 });
