@@ -28,6 +28,7 @@ import {
   validateTargetScore,
 } from '../scoring';
 import { useStore } from '../store';
+import { useUserStore } from '../userStore';
 
 export default function CreateScreen() {
   const insets = useSafeAreaInsets();
@@ -48,8 +49,10 @@ export default function CreateScreen() {
     ? Math.min(MAX_PLAYERS, Math.max(MIN_PLAYERS, parsedMin))
     : MIN_PLAYERS;
   const defaultTargetEnabled = params.targetEnabled !== '0';
+  const userDefaultTarget = useUserStore((s) => s.defaultTargetScore);
   const parsedTarget = Number.parseInt(String(params.targetScore ?? ''), 10);
-  const defaultTarget = Number.isFinite(parsedTarget) && parsedTarget > 0 ? parsedTarget : 500;
+  const defaultTarget =
+    Number.isFinite(parsedTarget) && parsedTarget > 0 ? parsedTarget : userDefaultTarget;
 
   const [title, setTitle] = useState(templateTitle);
   const [quickName, setQuickName] = useState('');
