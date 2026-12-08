@@ -231,6 +231,9 @@ export function useGeofence(current: GeoPoint | null) {
       longitude: current.longitude,
       occurredAt: new Date().toISOString(),
     };
+    // Task 03 — guard unmount: rantai async tidak boleh setState setelah
+    // pengguna meninggalkan layar (menyebabkan warning / kebocoran memori).
+    let alive = true;
     void recordGeofenceTransition({
       zoneSignature: signature,
       inside: snapshot.inside,
@@ -239,9 +242,18 @@ export function useGeofence(current: GeoPoint | null) {
       .then((inserted) => {
         if (!inserted) return;
         void notifyGeofenceTransition(inserted, zone.name);
-        return fetchGeofenceEvents(20).then(setEvents);
+        if (!alive) return;
+        return fetchGeofenceEvents(20).then((latest) => {
+          if (alive) setEvents(latest);
+        });
       })
-      .catch(() => setError('Gagal mencatat event geofence.'));
+      .catch(() => {
+        if (alive) setError('Gagal mencatat event geofence.');
+      });
+
+    return () => {
+      alive = false;
+    };
   }, [current, zone]);
 
   const status = useMemo(() => {

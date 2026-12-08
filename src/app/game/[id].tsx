@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState, useCallback } from 'react';
+import { useMemo, useRef, useState, useCallback, useEffect } from 'react';
 import {
   Modal,
   NativeScrollEvent,
@@ -66,6 +66,15 @@ export default function GameScreen() {
     useCallback(() => {
       loadAll().catch(() => undefined);
     }, [loadAll]),
+  );
+
+  // Task 03 — timer toast dibersihkan saat layar dilepas agar tidak
+  // memanggil setState setelah komponen unmount.
+  useEffect(
+    () => () => {
+      if (toastTimer.current) clearTimeout(toastTimer.current);
+    },
+    [],
   );
 
   const session = sessions.find((s) => s.id === id);
