@@ -1,16 +1,5 @@
-import { useMemo, useRef, useState, useCallback } from 'react';
-import {
-  Modal,
-  NativeScrollEvent,
-  NativeSyntheticEvent,
-  Pressable,
-  ScrollView,
-  ScrollViewInstance,
-  StyleSheet,
-  Text,
-  View,
-  useWindowDimensions,
-} from 'react-native';
+import { useMemo, useRef, useState, useCallback, useEffect } from 'react';
+import { Modal, Pressable, StyleSheet, Text, View } from 'react-native';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { MaterialIcons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -19,21 +8,13 @@ import { AppHeader } from '../../components/AppHeader';
 import { ConfirmSheet } from '../../components/ConfirmSheet';
 import { DataErrorBanner } from '../../components/DataErrorBanner';
 import { EmptyState } from '../../components/EmptyState';
-import { PlayerAvatar } from '../../components/PlayerAvatar';
+import { GameTable } from '../../components/GameTable';
 import { RankingModal } from '../../components/RankingModal';
-import { ScoreModal } from '../../components/ScoreModal';
+import { ScoreModal, type ScoreModalPlayer } from '../../components/ScoreModal';
 import { useRenderCount } from '../../perf/renderStats';
-import { Colors, Common, FontFamily, MAX_CONTENT_WIDTH, MIN_TOUCH, Radius, Soft } from '../../theme';
+import { Colors, Common, FontFamily, MIN_TOUCH, Radius, Soft } from '../../theme';
 import { ranking, totals } from '../../scoring';
-import { playerName, useStore } from '../../store';
-
-const ROW_H = 48;
-const HEAD_H = 80;
-const MAX_VISIBLE_ROWS = 7;
-const LABEL_W = 48;
-const TABLE_MARGIN = 24;
-const MIN_COL_W = 84;
-const MAX_COL_W = 140;
+import { useStore } from '../../store';
 
 interface EditTarget {
   roundNumber: number | null;
@@ -60,8 +41,6 @@ export default function GameScreen() {
   const [savingRound, setSavingRound] = useState(false);
   const [undoing, setUndoing] = useState(false);
   const toastTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const labelScroll = useRef<ScrollViewInstance>(null);
-  const { width: windowWidth } = useWindowDimensions();
   useRenderCount('GameScreen');
 
   useFocusEffect(
@@ -69,6 +48,12 @@ export default function GameScreen() {
       loadAll().catch(() => undefined);
     }, [loadAll]),
   );
+
+  useEffect(() => {
+    return () => {
+      if (toastTimer.current) clearTimeout(toastTimer.current);
+    };
+  }, []);
 
   const session = sessions.find((s) => s.id === id);
   const activeParts = useMemo(
@@ -85,9 +70,36 @@ export default function GameScreen() {
     for (const r of ranks) map[r.playerId] = r.rank;
     return map;
   }, [ranks]);
+  const playerById = useMemo(() => {
+    const map = new Map<string, (typeof players)[number]>();
+    for (const player of players) map.set(player.id, player);
+    return map;
+  }, [players]);
   const lead = ranks[0];
-  const leadPlayer = lead ? players.find((p) => p.id === lead.playerId) : undefined;
+  const leadPlayer = lead ? playerById.get(lead.playerId) : undefined;
   const ongoing = session?.status === 'ongoing';
+
+  const modalPlayers = useMemo(() => {
+    if (!session || !editTarget) return [];
+    const round =
+      editTarget.roundNumber != null
+        ? session.rounds.find((r) => r.roundNumber === editTarget.roundNumber)
+        : undefined;
+    const parts = editTarget.playerId
+      ? activeParts.filter((p) => p.playerId === editTarget.playerId)
+      : activeParts;
+    const out: ScoreModalPlayer[] = [];
+    for (const part of parts) {
+      const player = playerById.get(part.playerId);
+      if (!player) continue;
+      out.push({
+        player,
+        total: sessionTotals[part.playerId] ?? 0,
+        initial: round?.scores[part.playerId] ?? 0,
+      });
+    }
+    return out;
+  }, [activeParts, editTarget, playerById, session, sessionTotals]);
 
   const announce = (message: string, tone: 'success' | 'error' = 'success') => {
     setToast({ text: message, tone });
@@ -95,9 +107,16 @@ export default function GameScreen() {
     toastTimer.current = setTimeout(() => setToast(null), 3000);
   };
 
-  const syncLabels = (e: NativeSyntheticEvent<NativeScrollEvent>) => {
-    labelScroll.current?.scrollTo({ y: e.nativeEvent.contentOffset.y, animated: false });
-  };
+  const openNewRound = useCallback(() => setEditTarget({ roundNumber: null }), []);
+  const openEditCell = useCallback(
+    (roundNumber: number, playerId: string) => setEditTarget({ roundNumber, playerId }),
+    [],
+  );
+  const openRanking = useCallback(() => setShowRanking(true), []);
+  const closeRanking = useCallback(() => setShowRanking(false), []);
+  const closeScoreModal = useCallback(() => {
+    if (!savingRound) setEditTarget(null);
+  }, [savingRound]);
 
   if (!session) {
     return (
@@ -111,25 +130,6 @@ export default function GameScreen() {
       </View>
     );
   }
-
-  const contentWidth = Math.min(windowWidth, MAX_CONTENT_WIDTH);
-  const available = Math.max(0, contentWidth - LABEL_W - TABLE_MARGIN);
-  const isWide = windowWidth >= 720;
-  const minCol = isWide ? 104 : MIN_COL_W;
-  const maxCol = isWide ? 180 : MAX_COL_W;
-  const evenCol = available / Math.max(1, activeParts.length);
-  const colWidth = Math.floor(Math.min(maxCol, Math.max(minCol, evenCol)));
-  const totalGridWidth = activeParts.length * colWidth;
-  const lastRound = session.rounds.reduce((m, r) => Math.max(m, r.roundNumber), 0);
-
-  const visibleRows = Math.min(Math.max(session.rounds.length, 1), MAX_VISIBLE_ROWS);
-  const bodyMaxHeight = visibleRows * ROW_H;
-  const gridH = session.rounds.length === 0 ? 150 : bodyMaxHeight;
-  const tableMaxHeight = HEAD_H + gridH + 2;
-
-  const openNewRound = () => setEditTarget({ roundNumber: null });
-  const openEditCell = (roundNumber: number, playerId: string) =>
-    setEditTarget({ roundNumber, playerId });
 
   const handleSaveScores = async (scores: Record<string, number>) => {
     if (!editTarget || savingRound) return;
@@ -175,31 +175,18 @@ export default function GameScreen() {
     router.replace('/(tabs)/saved');
   };
 
-  const modalPlayers =
-    editTarget?.playerId != null
-      ? activeParts
-          .filter((p) => p.playerId === editTarget.playerId)
-          .map((p) => {
-            const player = players.find((pl) => pl.id === p.playerId)!;
-            const round = session.rounds.find((r) => r.roundNumber === editTarget.roundNumber);
-            return {
-              player,
-              total: sessionTotals[p.playerId] ?? 0,
-              initial: round?.scores[p.playerId] ?? 0,
-            };
-          })
-      : activeParts.map((p) => ({
-          player: players.find((pl) => pl.id === p.playerId)!,
-          total: sessionTotals[p.playerId] ?? 0,
-          initial: 0,
-        }));
-
   const editRoundLabel =
     editTarget?.roundNumber != null
       ? `Ronde ${editTarget.roundNumber}${
-          editTarget.playerId ? ` • ${playerName(players, editTarget.playerId)}` : ''
+          editTarget.playerId
+            ? ` • ${playerById.get(editTarget.playerId)?.name ?? 'Pemain'}`
+            : ''
         }`
       : `Ronde ${session.rounds.length + 1}`;
+
+  const winnerName = session.winnerPlayerId
+    ? playerById.get(session.winnerPlayerId)?.name ?? 'Pemenang'
+    : null;
 
   return (
     <View style={Common.screen}>
@@ -216,7 +203,7 @@ export default function GameScreen() {
             <Pressable
               accessibilityRole="button"
               accessibilityLabel={`Pemimpin ${leadPlayer.name}, ${lead.total} poin. Buka klasemen.`}
-              onPress={() => setShowRanking(true)}
+              onPress={openRanking}
               style={({ pressed }) => [styles.leader, pressed && styles.leaderPressed]}>
               <MaterialIcons name="emoji-events" size={18} color={Colors.gold} />
               <Text style={styles.leaderText} numberOfLines={1} ellipsizeMode="tail">
@@ -230,12 +217,10 @@ export default function GameScreen() {
       {session.status === 'completed' && session.winnerPlayerId ? (
         <View
           accessible
-          accessibilityLabel={`Pemenang ${playerName(players, session.winnerPlayerId)}`}
+          accessibilityLabel={`Pemenang ${winnerName}`}
           style={styles.winnerBanner}>
           <MaterialIcons name="emoji-events" size={20} color={Colors.gold} />
-          <Text style={styles.winnerBannerText}>
-            {playerName(players, session.winnerPlayerId)} memenangkan permainan
-          </Text>
+          <Text style={styles.winnerBannerText}>{winnerName} memenangkan permainan</Text>
         </View>
       ) : null}
       <View style={styles.gridHint}>
@@ -249,157 +234,15 @@ export default function GameScreen() {
           <Text style={styles.gridHintPillText}>{activeParts.length} Pemain</Text>
         </View>
       </View>
-      <View style={[styles.table, { maxHeight: tableMaxHeight }]}>
-        <View style={styles.mainRow}>
-          <View style={styles.leftCol}>
-            <View style={styles.corner}>
-              <Text style={styles.cornerTop}>Rnd</Text>
-              <Text style={styles.cornerText}>№</Text>
-            </View>
-            <ScrollView
-              ref={labelScroll}
-              scrollEnabled={false}
-              showsVerticalScrollIndicator={false}
-              style={{ width: LABEL_W, maxHeight: gridH }}>
-              {session.rounds.map((round) => {
-                const isLatest = round.roundNumber === lastRound;
-                return (
-                  <View key={round.roundNumber} style={styles.labelCell}>
-                    {isLatest ? <View style={styles.labelDot} /> : null}
-                    <Text style={[styles.labelText, isLatest && styles.labelTextLatest]}>
-                      R{round.roundNumber}
-                    </Text>
-                  </View>
-                );
-              })}
-            </ScrollView>
-          </View>
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.rightPane}>
-            <View style={{ width: totalGridWidth }}>
-              <View style={styles.headCols}>
-              {activeParts.map((part) => {
-                const player = players.find((p) => p.id === part.playerId);
-                if (!player) return null;
-                const total = sessionTotals[part.playerId] ?? 0;
-                const rank = rankOf[part.playerId] ?? 99;
-                const isLead = rank === 1;
-                return (
-                  <View
-                    key={part.playerId}
-                    accessible
-                    accessibilityLabel={`${player.name}, total ${total} poin, peringkat ${rank}`}
-                    style={[styles.headCell, { width: colWidth }]}>
-                    <View style={styles.headAvatarWrap}>
-                      <PlayerAvatar name={player.name} avatar={player.avatar} size={24} />
-                      <View
-                        accessibilityElementsHidden
-                        importantForAccessibility="no-hide-descendants"
-                        style={[
-                          styles.headRank,
-                          isLead ? styles.headRankFirst : styles.headRankRest,
-                        ]}>
-                        <Text
-                          style={[
-                            styles.headRankText,
-                            isLead ? styles.headRankTextFirst : styles.headRankTextRest,
-                          ]}>
-                          #{rank}
-                        </Text>
-                      </View>
-                    </View>
-                    <Text style={styles.headName} numberOfLines={1} ellipsizeMode="tail">
-                      {player.name}
-                    </Text>
-                    <View style={[styles.headPill, isLead && styles.headPillFirst]}>
-                      <Text style={[styles.headTotal, isLead && styles.headTotalFirst]}>
-                        {total}
-                      </Text>
-                      <Text style={[styles.headPts, isLead && styles.headPtsFirst]}>pts</Text>
-                    </View>
-                  </View>
-                );
-              })}
-              </View>
-              <ScrollView
-                onScroll={syncLabels}
-                scrollEventThrottle={16}
-                showsVerticalScrollIndicator={false}
-                style={{ width: totalGridWidth, maxHeight: gridH }}>
-              {session.rounds.length === 0 ? (
-            <View style={styles.emptyGrid}>
-              <MaterialIcons name="touch-app" size={24} color={Colors.muted} />
-              <Text style={styles.emptyGridTitle}>Belum ada ronde</Text>
-              <Text style={styles.emptyGridText}>
-                {ongoing
-                  ? 'Ketuk tombol + di bawah untuk input skor ronde 1.'
-                  : 'Sesi ini belum memiliki skor.'}
-              </Text>
-            </View>
-          ) : (
-            session.rounds.map((round) => {
-              const best = Math.max(
-                ...activeParts.map((p) => round.scores[p.playerId] ?? 0),
-              );
-              const isLatest = round.roundNumber === lastRound;
-              return (
-                <View
-                  key={round.roundNumber}
-                  style={[
-                    styles.gridRow,
-                    round.roundNumber % 2 === 0 && styles.gridRowZebra,
-                    isLatest && styles.gridRowLatest,
-                  ]}>
-                  {activeParts.map((part) => {
-                    const value = round.scores[part.playerId] ?? 0;
-                    const isBest = value === best && activeParts.length > 1;
-                    const negative = value < 0;
-                    const isZero = value === 0;
-                    const name = playerName(players, part.playerId);
-                    return (
-                      <Pressable
-                        key={part.playerId}
-                        accessibilityRole="button"
-                        accessibilityLabel={`Ronde ${round.roundNumber}, ${name}, skor ${value}${
-                          negative ? ', kena pentung' : ''
-                        }${!negative && isBest ? ', tertinggi ronde ini' : ''}${
-                          ongoing ? '. Ketuk untuk ubah.' : ''
-                        }`}
-                        disabled={!ongoing}
-                        onPress={() => openEditCell(round.roundNumber, part.playerId)}
-                        style={({ pressed }) => [
-                          styles.cell,
-                          { width: colWidth },
-                          pressed && ongoing && styles.cellPressed,
-                          !ongoing && styles.cellDisabled,
-                        ]}>
-                        <View
-                          style={[
-                            styles.pill,
-                            !negative && isBest && styles.pillBest,
-                            negative && styles.pillMinus,
-                          ]}>
-                          <Text
-                            style={[
-                              styles.cellText,
-                              !negative && isBest && styles.cellBest,
-                              negative && styles.cellMinus,
-                              isZero && !isBest && styles.cellZero,
-                            ]}>
-                            {value > 0 ? `+${value}` : `${value}`}
-                          </Text>
-                        </View>
-                      </Pressable>
-                    );
-                  })}
-                </View>
-              );
-            })
-          )}
-              </ScrollView>
-            </View>
-            </ScrollView>
-        </View>
-      </View>
+      <GameTable
+        session={session}
+        players={players}
+        activeParts={activeParts}
+        sessionTotals={sessionTotals}
+        rankOf={rankOf}
+        ongoing={ongoing}
+        onEditCell={openEditCell}
+      />
       <View style={styles.legend}>
         <View style={styles.legendItem}>
           <View style={[styles.dot, { backgroundColor: Colors.gold }]} />
@@ -427,7 +270,7 @@ export default function GameScreen() {
         <Pressable
           accessibilityRole="button"
           accessibilityLabel="Buka klasemen sementara"
-          onPress={() => setShowRanking(true)}
+          onPress={openRanking}
           style={styles.barBtn}>
           <MaterialIcons name="leaderboard" size={22} color={Colors.gold} />
           <Text style={styles.barLabel}>Klasemen</Text>
@@ -461,17 +304,17 @@ export default function GameScreen() {
           saveLabel={editTarget.roundNumber == null ? 'Simpan Skor Ronde' : 'Simpan Perubahan'}
           saving={savingRound}
           onSave={handleSaveScores}
-          onClose={() => {
-            if (!savingRound) setEditTarget(null);
-          }}
+          onClose={closeScoreModal}
         />
       ) : null}
-      <RankingModal
-        visible={showRanking ? 'ranking' : null}
-        ranking={ranks}
-        roundCount={session.rounds.length}
-        onClose={() => setShowRanking(false)}
-      />
+      {showRanking ? (
+        <RankingModal
+          visible="ranking"
+          ranking={ranks}
+          roundCount={session.rounds.length}
+          onClose={closeRanking}
+        />
+      ) : null}
       <Modal
         visible={showMenu}
         transparent
@@ -687,150 +530,6 @@ const styles = StyleSheet.create({
     paddingVertical: 2,
   },
   gridHintPillText: { color: Colors.accent, fontFamily: FontFamily.bodyBold, fontSize: 11 },
-  table: {
-    marginHorizontal: 12,
-    backgroundColor: Colors.card,
-    borderWidth: 1,
-    borderColor: Colors.border,
-    borderRadius: Radius.lg,
-    overflow: 'hidden',
-    flexGrow: 0,
-    flexShrink: 1,
-    minHeight: 180,
-  },
-  mainRow: { flexDirection: 'row' },
-  leftCol: { width: LABEL_W },
-  rightPane: { flex: 1 },
-  corner: {
-    width: LABEL_W,
-    minHeight: HEAD_H,
-    backgroundColor: Colors.base,
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingVertical: 10,
-    borderRightWidth: 1,
-    borderRightColor: Colors.border,
-  },
-  cornerText: { color: Colors.ink, fontFamily: FontFamily.display, fontSize: 12 },
-  cornerTop: { color: Colors.muted, fontFamily: FontFamily.bodyBold, fontSize: 9 },
-  headCols: {
-    flexDirection: 'row',
-    backgroundColor: Colors.base,
-    borderBottomWidth: 1,
-    borderBottomColor: Colors.border,
-  },
-  headCell: {
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingVertical: 6,
-    paddingHorizontal: 4,
-    borderLeftWidth: 1,
-    borderLeftColor: Colors.border,
-    gap: 4,
-    minHeight: HEAD_H,
-  },
-  headAvatarWrap: { position: 'relative', alignItems: 'center', justifyContent: 'center' },
-  headRank: {
-    position: 'absolute',
-    top: -5,
-    right: -12,
-    borderRadius: Radius.full,
-    paddingHorizontal: 4,
-    paddingVertical: 1,
-  },
-  headRankFirst: { backgroundColor: Colors.gold },
-  headRankRest: { backgroundColor: Colors.rank },
-  headRankText: { fontFamily: FontFamily.bodyBold, fontSize: 8 },
-  headRankTextFirst: { color: Colors.coal },
-  headRankTextRest: { color: Colors.ink },
-  headName: {
-    color: Colors.ink,
-    fontFamily: FontFamily.bodySemi,
-    fontSize: 12,
-    flexShrink: 1,
-    maxWidth: '100%',
-  },
-  headPill: {
-    alignSelf: 'stretch',
-    flexDirection: 'row',
-    alignItems: 'baseline',
-    justifyContent: 'center',
-    gap: 2,
-    backgroundColor: Colors.raised,
-    borderWidth: 1,
-    borderColor: Colors.border,
-    borderRadius: Radius.sm,
-    paddingVertical: 2,
-    paddingHorizontal: 4,
-  },
-  headPillFirst: { backgroundColor: Soft.goldSoft, borderColor: Colors.gold },
-  headTotal: { color: Colors.ink, fontFamily: FontFamily.display, fontSize: 13 },
-  headTotalFirst: { color: Colors.gold },
-  headPts: { color: Colors.muted, fontFamily: FontFamily.body, fontSize: 8 },
-  headPtsFirst: { color: Colors.gold },
-  labelCell: {
-    width: LABEL_W,
-    height: ROW_H,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 3,
-    backgroundColor: Colors.card,
-    borderRightWidth: 1,
-    borderRightColor: Colors.border,
-    borderBottomWidth: 1,
-    borderBottomColor: Colors.border,
-  },
-  labelText: { color: Colors.muted, fontFamily: FontFamily.bodyBold, fontSize: 12 },
-  labelTextLatest: { color: Colors.gold },
-  labelDot: { width: 6, height: 6, borderRadius: 3, backgroundColor: Colors.gold },
-  gridRow: { flexDirection: 'row' },
-  gridRowZebra: { backgroundColor: 'rgba(255, 255, 255, 0.025)' },
-  gridRowLatest: { backgroundColor: Soft.goldSoft },
-  cell: {
-    height: ROW_H,
-    alignItems: 'stretch',
-    justifyContent: 'center',
-    borderLeftWidth: 1,
-    borderLeftColor: Colors.border,
-    borderBottomWidth: 1,
-    borderBottomColor: Colors.border,
-    paddingHorizontal: 4,
-    paddingVertical: 4,
-  },
-  pill: {
-    flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: Colors.raised,
-    borderWidth: 1,
-    borderColor: 'transparent',
-    borderRadius: Radius.sm,
-    paddingHorizontal: 2,
-  },
-  pillBest: { backgroundColor: Soft.goldSoft, borderColor: Colors.gold },
-  pillMinus: { backgroundColor: Soft.dangerSoft, borderColor: Colors.danger },
-  cellPressed: { opacity: 0.6 },
-  cellDisabled: { opacity: 0.85 },
-  cellText: { color: Colors.ink, fontFamily: FontFamily.display, fontSize: 13 },
-  cellBest: { color: Colors.gold },
-  cellMinus: { color: Colors.danger },
-  cellZero: { color: Colors.muted },
-  emptyGrid: {
-    flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 6,
-    paddingVertical: 20,
-    paddingHorizontal: 16,
-  },
-  emptyGridTitle: { color: Colors.ink, fontFamily: FontFamily.bodySemi, fontSize: 15 },
-  emptyGridText: {
-    color: Colors.muted,
-    fontFamily: FontFamily.body,
-    fontSize: 13,
-    textAlign: 'center',
-  },
   legend: {
     flexDirection: 'row',
     alignItems: 'center',

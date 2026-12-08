@@ -1,3 +1,4 @@
+import { memo, useMemo } from 'react';
 import { Modal, Pressable, StyleSheet, Text, View } from 'react-native';
 import { MaterialIcons } from '@expo/vector-icons';
 import { useRenderCount } from '../perf/renderStats';
@@ -15,9 +16,18 @@ interface Props {
 }
 
 /** Modal klasemen sementara: urutan lengkap + selisih dari pemimpin. */
-export function RankingModal({ visible, ranking, roundCount, onClose }: Props) {
+export const RankingModal = memo(function RankingModal({
+  visible,
+  ranking,
+  roundCount,
+  onClose,
+}: Props) {
   useRenderCount('RankingModal');
   const players = useStore((s) => s.players);
+  const playerById = useMemo(() => {
+    const map = new Map(players.map((player) => [player.id, player] as const));
+    return map;
+  }, [players]);
   const top = ranking[0]?.total ?? 0;
   return (
     <Modal
@@ -49,7 +59,7 @@ export function RankingModal({ visible, ranking, roundCount, onClose }: Props) {
             </Pressable>
           </View>
           {ranking.map((entry) => {
-            const player = players.find((p) => p.id === entry.playerId);
+            const player = playerById.get(entry.playerId);
             if (!player) return null;
             const first = entry.rank === 1;
             const gap = top - entry.total;
@@ -79,7 +89,7 @@ export function RankingModal({ visible, ranking, roundCount, onClose }: Props) {
       </View>
     </Modal>
   );
-}
+});
 
 const styles = StyleSheet.create({
   overlay: {
