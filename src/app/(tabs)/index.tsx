@@ -1,6 +1,6 @@
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { router, useFocusEffect } from 'expo-router';
-import { useCallback } from 'react';
+import { useCallback, useMemo } from 'react';
 import { MaterialIcons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AppHeader } from '../../components/AppHeader';
@@ -9,6 +9,7 @@ import { EmptyState } from '../../components/EmptyState';
 import { PlayerAvatar } from '../../components/PlayerAvatar';
 import { SessionCard } from '../../components/SessionCard';
 import { TemplateSection } from '../../components/TemplateSection';
+import type { SessionTemplate } from '../../api/dto';
 import { useSessionTemplates } from '../../api/useSessionTemplates';
 import { useRenderCount } from '../../perf/renderStats';
 import { profileNameOrFallback } from '../../profile/model';
@@ -23,7 +24,7 @@ export default function HomeScreen() {
   const loadAll = useStore((s) => s.loadAll);
   const displayName = profileNameOrFallback(useProfileStore((s) => s.displayName));
   const { templates, loading, refreshing, error, source, cachedAt, retry } = useSessionTemplates();
-  const ongoing = sessions.find((s) => s.status === 'ongoing');
+  const ongoing = useMemo(() => sessions.find((s) => s.status === 'ongoing'), [sessions]);
   useRenderCount('HomeScreen');
 
   useFocusEffect(
@@ -31,6 +32,22 @@ export default function HomeScreen() {
       loadAll().catch(() => undefined);
     }, [loadAll]),
   );
+
+  const handleSelectTemplate = useCallback((template: SessionTemplate) => {
+    router.push({
+      pathname: '/create',
+      params: {
+        title: template.title,
+        minPlayers: String(template.minPlayers),
+        targetEnabled: template.targetScoreEnabled ? '1' : '0',
+        targetScore: String(template.targetScore > 0 ? template.targetScore : 500),
+      },
+    });
+  }, []);
+
+  const openOngoing = useCallback(() => {
+    if (ongoing) router.push(`/game/${ongoing.id}`);
+  }, [ongoing]);
 
   return (
     <View style={Common.screen}>
@@ -112,24 +129,14 @@ export default function HomeScreen() {
             source={source}
             cachedAt={cachedAt}
             onRetry={retry}
-            onSelect={(t) =>
-              router.push({
-                pathname: '/create',
-                params: {
-                  title: t.title,
-                  minPlayers: String(t.minPlayers),
-                  targetEnabled: t.targetScoreEnabled ? '1' : '0',
-                  targetScore: String(t.targetScore > 0 ? t.targetScore : 500),
-                },
-              })
-            }
+            onSelect={handleSelectTemplate}
           />
           {ongoing ? (
             <View style={styles.saved}>
               <Text accessibilityRole="header" style={styles.sectionTitle}>
                 Game tersimpan
               </Text>
-              <SessionCard session={ongoing} onOpen={() => router.push(`/game/${ongoing.id}`)} />
+              <SessionCard session={ongoing} onOpen={openOngoing} />
               <Pressable
                 accessibilityRole="button"
                 accessibilityLabel="Lihat hasil detail sesi ini"

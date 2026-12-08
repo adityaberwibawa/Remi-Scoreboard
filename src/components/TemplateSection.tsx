@@ -1,4 +1,5 @@
 /** Task 03 — Section dinamis: tampilkan data API pada UI yang sudah ada (tanpa merombak). */
+import { memo } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
 import { MaterialIcons } from '@expo/vector-icons';
 import type { SessionTemplate } from '../api/dto';
@@ -27,7 +28,7 @@ function formatCachedAt(iso: string | null | undefined): string {
   return date.toLocaleString('id-ID', { dateStyle: 'medium', timeStyle: 'short' });
 }
 
-export function TemplateSection({
+export const TemplateSection = memo(function TemplateSection({
   templates,
   loading,
   refreshing,
@@ -93,58 +94,69 @@ export function TemplateSection({
             </View>
           ) : (
             <View style={styles.list}>
-              {templates.map((t) => {
-                const selectable = t.status === 'active' && !!onSelect;
-                const rules = [
-                  `${t.minPlayers} pemain min`,
-                  t.targetScoreEnabled && t.targetScore > 0 ? `target ${t.targetScore}` : null,
-                ]
-                  .filter(Boolean)
-                  .join(' • ');
-                return (
-                  <Pressable
-                    key={t.id}
-                    accessibilityRole={selectable ? 'button' : undefined}
-                    accessibilityState={selectable ? { disabled: false } : { disabled: true }}
-                    accessibilityLabel={`${t.title}. ${t.description}. Status ${t.status}. ${rules}.`}
-                    accessibilityHint={selectable ? 'Buka form permainan dengan aturan template ini' : undefined}
-                    disabled={!selectable}
-                    onPress={() => onSelect?.(t)}
-                    style={({ pressed }) => [styles.card, pressed && selectable && styles.cardPressed]}>
-                    <View style={styles.iconBox}>
-                      <MaterialIcons
-                        name={t.status === 'active' ? 'cloud-done' : 'cloud-off'}
-                        size={20}
-                        color={t.status === 'active' ? Colors.accent : Colors.muted}
-                      />
-                    </View>
-                    <View style={styles.cardText}>
-                      <Text style={styles.cardTitle} numberOfLines={1}>
-                        {t.title}
-                      </Text>
-                      <Text style={styles.cardDesc} numberOfLines={2}>
-                        {t.description}
-                      </Text>
-                      <Text style={styles.cardMeta}>{rules}</Text>
-                    </View>
-                    <View style={[styles.pill, t.status !== 'active' && styles.pillOff]}>
-                      <Text style={[styles.pillText, t.status !== 'active' && styles.pillTextOff]}>
-                        {t.status}
-                      </Text>
-                    </View>
-                    {selectable ? (
-                      <MaterialIcons name="chevron-right" size={18} color={Colors.muted} />
-                    ) : null}
-                  </Pressable>
-                );
-              })}
+              {templates.map((template) => (
+                <TemplateCard key={template.id} template={template} onSelect={onSelect} />
+              ))}
             </View>
           )}
         </>
       )}
     </View>
   );
+});
+
+interface TemplateCardProps {
+  template: SessionTemplate;
+  onSelect?: (template: SessionTemplate) => void;
 }
+
+const TemplateCard = memo(function TemplateCard({ template: t, onSelect }: TemplateCardProps) {
+  useRenderCount('TemplateCard');
+  const selectable = t.status === 'active' && !!onSelect;
+  const rules = [
+    `${t.minPlayers} pemain min`,
+    t.targetScoreEnabled && t.targetScore > 0 ? `target ${t.targetScore}` : null,
+  ]
+    .filter(Boolean)
+    .join(' • ');
+  return (
+    <Pressable
+      accessibilityRole={selectable ? 'button' : undefined}
+      accessibilityState={selectable ? { disabled: false } : { disabled: true }}
+      accessibilityLabel={`${t.title}. ${t.description}. Status ${t.status}. ${rules}.`}
+      accessibilityHint={
+        selectable ? 'Buka form permainan dengan aturan template ini' : undefined
+      }
+      disabled={!selectable}
+      onPress={() => onSelect?.(t)}
+      style={({ pressed }) => [styles.card, pressed && selectable && styles.cardPressed]}>
+      <View style={styles.iconBox}>
+        <MaterialIcons
+          name={t.status === 'active' ? 'cloud-done' : 'cloud-off'}
+          size={20}
+          color={t.status === 'active' ? Colors.accent : Colors.muted}
+        />
+      </View>
+      <View style={styles.cardText}>
+        <Text style={styles.cardTitle} numberOfLines={1}>
+          {t.title}
+        </Text>
+        <Text style={styles.cardDesc} numberOfLines={2}>
+          {t.description}
+        </Text>
+        <Text style={styles.cardMeta}>{rules}</Text>
+      </View>
+      <View style={[styles.pill, t.status !== 'active' && styles.pillOff]}>
+        <Text style={[styles.pillText, t.status !== 'active' && styles.pillTextOff]}>
+          {t.status}
+        </Text>
+      </View>
+      {selectable ? (
+        <MaterialIcons name="chevron-right" size={18} color={Colors.muted} />
+      ) : null}
+    </Pressable>
+  );
+});
 
 const styles = StyleSheet.create({
   wrap: { gap: 10 },
