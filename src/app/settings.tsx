@@ -17,6 +17,7 @@ import { StatusBanner } from '../components/StatusBanner';
 import {
   clampTargetScore,
   MAX_PROFILE_NAME_LENGTH,
+  PROFILE_AVATAR,
   profileNameOrFallback,
 } from '../profile/model';
 import { useProfileStore } from '../profile/store';
@@ -102,7 +103,7 @@ export default function SettingsScreen() {
             <View style={styles.profileRow}>
               <PlayerAvatar
                 name={profileNameOrFallback(displayName)}
-                avatar={{ type: 'initials', colorStyle: 'emerald' }}
+                avatar={PROFILE_AVATAR}
                 size={44}
               />
               <TextInput

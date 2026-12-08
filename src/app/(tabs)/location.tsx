@@ -129,9 +129,15 @@ export default function LocationScreen() {
   }, [checkPermission, reloadGeofence]);
 
   const saved = geofence.zone;
-  const savedCenter = saved
-    ? { latitude: saved.latitude, longitude: saved.longitude }
-    : null;
+  const savedLatitude = saved?.latitude;
+  const savedLongitude = saved?.longitude;
+  const savedCenter = useMemo<GeoPoint | null>(
+    () =>
+      typeof savedLatitude === 'number' && typeof savedLongitude === 'number'
+        ? { latitude: savedLatitude, longitude: savedLongitude }
+        : null,
+    [savedLatitude, savedLongitude],
+  );
   const draftName = nameOverride ?? saved?.name ?? 'Area bermain';
   const draftCenter = centerOverride ?? savedCenter ?? currentPoint;
   const draftRadius = radiusOverride ?? saved?.radius ?? 250;
@@ -184,6 +190,10 @@ export default function LocationScreen() {
     setRadiusInputOverride(null);
     setEnabledOverride(null);
   };
+
+  const handleSelectCenter = useCallback((point: GeoPoint) => {
+    setCenterOverride(point);
+  }, []);
 
   const askBackground = async () => {
     if (currentLocation.permission !== 'granted') {
@@ -295,7 +305,7 @@ export default function LocationScreen() {
                 current={currentPoint}
                 center={draftCenter}
                 radius={draftRadius}
-                onSelectCenter={(point) => setCenterOverride(point)}
+                onSelectCenter={handleSelectCenter}
               />
               {Platform.OS !== 'web' ? (
                 <Text style={styles.mapHint}>Ketuk peta untuk memilih pusat area bermain.</Text>

@@ -1,6 +1,8 @@
 import { MAX_TARGET, MIN_TARGET } from '../scoring';
+import type { Avatar } from '../types';
 
 export const PROFILE_STORAGE_KEY = 'pentung.profile.v1';
+export const PROFILE_AVATAR: Avatar = { type: 'initials', colorStyle: 'emerald' };
 export const MAX_PROFILE_NAME_LENGTH = 30;
 export const DEFAULT_DISPLAY_NAME = 'Pemain';
 export const DEFAULT_TARGET_SCORE = 500;

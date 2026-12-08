@@ -1,3 +1,4 @@
+import { memo } from 'react';
 import { Image, StyleSheet, Text, View } from 'react-native';
 import { useRenderCount } from '../perf/renderStats';
 import { AvatarTint, Colors, FontFamily } from '../theme';
@@ -11,7 +12,7 @@ interface Props {
 }
 
 /** Avatar lingkaran: foto atau inisial 2 huruf dengan tint. */
-export function PlayerAvatar({ name, avatar, size = 44 }: Props) {
+export const PlayerAvatar = memo(function PlayerAvatar({ name, avatar, size = 44 }: Props) {
   useRenderCount('PlayerAvatar');
   if (avatar.type === 'photo' && avatar.photoUri) {
     return (
@@ -43,7 +44,7 @@ export function PlayerAvatar({ name, avatar, size = 44 }: Props) {
       </Text>
     </View>
   );
-}
+});
 
 const styles = StyleSheet.create({
   circle: {

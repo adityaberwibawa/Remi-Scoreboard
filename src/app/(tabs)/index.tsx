@@ -12,7 +12,7 @@ import { TemplateSection } from '../../components/TemplateSection';
 import type { SessionTemplate } from '../../api/dto';
 import { useSessionTemplates } from '../../api/useSessionTemplates';
 import { useRenderCount } from '../../perf/renderStats';
-import { profileNameOrFallback } from '../../profile/model';
+import { PROFILE_AVATAR, profileNameOrFallback } from '../../profile/model';
 import { useProfileStore } from '../../profile/store';
 import { Colors, Common, FontFamily, MIN_TOUCH, Radius } from '../../theme';
 import { useStore } from '../../store';
@@ -76,7 +76,7 @@ export default function HomeScreen() {
             style={styles.profileCard}>
             <PlayerAvatar
               name={displayName}
-              avatar={{ type: 'initials', colorStyle: 'emerald' }}
+              avatar={PROFILE_AVATAR}
               size={44}
             />
             <View style={styles.profileInfo}>

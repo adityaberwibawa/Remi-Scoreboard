@@ -1,6 +1,7 @@
-import { useEffect, useRef } from 'react';
+import { memo, useCallback, useEffect, useMemo, useRef } from 'react';
 import { StyleSheet, View } from 'react-native';
 import MapView, { Circle, Marker, type MapPressEvent, type Region } from 'react-native-maps';
+import { useRenderCount } from '../perf/renderStats';
 import { Colors, Radius } from '../theme';
 import type { GeoPoint } from '../location/geo';
 
@@ -27,7 +28,13 @@ function toRegion(point: GeoPoint, delta = 0.01): Region {
   };
 }
 
-export function LocationMap({ current, center, radius, onSelectCenter }: Props) {
+export const LocationMap = memo(function LocationMap({
+  current,
+  center,
+  radius,
+  onSelectCenter,
+}: Props) {
+  useRenderCount('LocationMap');
   const mapRef = useRef<MapView>(null);
   const centeredRef = useRef(false);
 
@@ -38,16 +45,23 @@ export function LocationMap({ current, center, radius, onSelectCenter }: Props) 
   }, [current]);
 
   const areaDelta = Math.max(0.005, (radius * 2.4) / 111320);
-  const initialRegion = center
-    ? toRegion(center, areaDelta)
-    : current
-      ? toRegion(current)
-      : DEFAULT_REGION;
+  const initialRegion = useMemo(
+    () =>
+      center
+        ? toRegion(center, areaDelta)
+        : current
+          ? toRegion(current)
+          : DEFAULT_REGION,
+    [areaDelta, center, current],
+  );
 
-  const handlePress = (event: MapPressEvent) => {
-    if (!onSelectCenter) return;
-    onSelectCenter(event.nativeEvent.coordinate);
-  };
+  const handlePress = useCallback(
+    (event: MapPressEvent) => {
+      if (!onSelectCenter) return;
+      onSelectCenter(event.nativeEvent.coordinate);
+    },
+    [onSelectCenter],
+  );
 
   return (
     <View style={styles.wrap}>
@@ -89,7 +103,7 @@ export function LocationMap({ current, center, radius, onSelectCenter }: Props) 
       </MapView>
     </View>
   );
-}
+});
 
 const styles = StyleSheet.create({
   wrap: {

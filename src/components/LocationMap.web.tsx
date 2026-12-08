@@ -1,5 +1,7 @@
+import { memo, useCallback } from 'react';
 import { Linking, Pressable, StyleSheet, Text, View } from 'react-native';
 import { MaterialIcons } from '@expo/vector-icons';
+import { useRenderCount } from '../perf/renderStats';
 import { Colors, FontFamily, Radius } from '../theme';
 import type { GeoPoint } from '../location/geo';
 
@@ -14,13 +16,14 @@ function formatCoordinate(value: number): string {
   return value.toFixed(5);
 }
 
-export function LocationMap({ current, center, radius }: Props) {
+export const LocationMap = memo(function LocationMap({ current, center, radius }: Props) {
+  useRenderCount('LocationMap');
   const point = center ?? current;
-  const openMap = () => {
+  const openMap = useCallback(() => {
     if (!point) return;
     const url = `https://www.openstreetmap.org/?mlat=${point.latitude}&mlon=${point.longitude}#map=16/${point.latitude}/${point.longitude}`;
     void Linking.openURL(url);
-  };
+  }, [point]);
 
   return (
     <View style={styles.wrap}>
@@ -48,7 +51,7 @@ export function LocationMap({ current, center, radius }: Props) {
       ) : null}
     </View>
   );
-}
+});
 
 const styles = StyleSheet.create({
   wrap: {

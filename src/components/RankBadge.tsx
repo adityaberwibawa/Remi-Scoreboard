@@ -1,4 +1,6 @@
+import { memo } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
+import { useRenderCount } from '../perf/renderStats';
 import { Colors, FontFamily } from '../theme';
 
 interface Props {
@@ -7,7 +9,8 @@ interface Props {
 }
 
 /** Badge peringkat: hanya #1 emas, sisanya abu netral + selalu ada angka. */
-export function RankBadge({ rank, size = 28 }: Props) {
+export const RankBadge = memo(function RankBadge({ rank, size = 28 }: Props) {
+  useRenderCount('RankBadge');
   const isFirst = rank === 1;
   return (
     <View
@@ -27,7 +30,7 @@ export function RankBadge({ rank, size = 28 }: Props) {
       </Text>
     </View>
   );
-}
+});
 
 const styles = StyleSheet.create({
   circle: { alignItems: 'center', justifyContent: 'center' },

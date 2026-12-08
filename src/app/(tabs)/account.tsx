@@ -28,7 +28,11 @@ import {
   unregisterPushForCurrentUser,
 } from '../../notifications/registration';
 import { useNotificationStore, type PushStatus } from '../../notifications/store';
-import { MAX_PROFILE_NAME_LENGTH, profileNameOrFallback } from '../../profile/model';
+import {
+  MAX_PROFILE_NAME_LENGTH,
+  PROFILE_AVATAR,
+  profileNameOrFallback,
+} from '../../profile/model';
 import { useProfileStore } from '../../profile/store';
 import { parseSnapshot } from '../../sync/snapshot';
 import type { Snapshot } from '../../sync/snapshot';
@@ -290,7 +294,7 @@ export default function AccountScreen() {
               <View style={styles.profileEditRow}>
                 <PlayerAvatar
                   name={profileNameOrFallback(displayName)}
-                  avatar={{ type: 'initials', colorStyle: 'emerald' }}
+                  avatar={PROFILE_AVATAR}
                   size={44}
                 />
                 <TextInput
