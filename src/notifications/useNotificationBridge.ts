@@ -5,6 +5,8 @@ import { router } from 'expo-router';
 import { targetFromNotificationResponse } from './routing';
 import { useNotificationStore } from './store';
 
+const MAX_HANDLED_IDS = 50;
+
 export interface NotificationBridgeOptions {
   ready: boolean;
   loadError: string | null;
@@ -36,6 +38,16 @@ export function useNotificationBridge(options: NotificationBridgeOptions): void 
 
   const handledRef = useRef<Set<string>>(new Set());
   const navigatingRef = useRef(false);
+  const navResetTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (navResetTimer.current) {
+        clearTimeout(navResetTimer.current);
+        navResetTimer.current = null;
+      }
+    };
+  }, []);
 
   const handleResponse = useCallback(
     (response: Notifications.NotificationResponse | null) => {
@@ -44,6 +56,10 @@ export function useNotificationBridge(options: NotificationBridgeOptions): void 
 
       const id = response.notification.request.identifier;
       if (handledRef.current.has(id)) return;
+      if (handledRef.current.size >= MAX_HANDLED_IDS) {
+        const oldest = handledRef.current.values().next().value;
+        if (oldest !== undefined) handledRef.current.delete(oldest);
+      }
       handledRef.current.add(id);
 
       const target = targetFromNotificationResponse(response);
@@ -109,8 +125,10 @@ export function useNotificationBridge(options: NotificationBridgeOptions): void 
       }
     } finally {
       // Beri router waktu memproses sebelum menerima target berikutnya.
-      setTimeout(() => {
+      if (navResetTimer.current) clearTimeout(navResetTimer.current);
+      navResetTimer.current = setTimeout(() => {
         navigatingRef.current = false;
+        navResetTimer.current = null;
       }, 500);
     }
   }, [
