@@ -22,6 +22,7 @@ import { EmptyState } from '../../components/EmptyState';
 import { PlayerAvatar } from '../../components/PlayerAvatar';
 import { RankingModal } from '../../components/RankingModal';
 import { ScoreModal } from '../../components/ScoreModal';
+import { useRenderCount } from '../../perf/renderStats';
 import { Colors, Common, FontFamily, MAX_CONTENT_WIDTH, MIN_TOUCH, Radius, Soft } from '../../theme';
 import { ranking, totals } from '../../scoring';
 import { playerName, useStore } from '../../store';
@@ -61,6 +62,7 @@ export default function GameScreen() {
   const toastTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const labelScroll = useRef<ScrollViewInstance>(null);
   const { width: windowWidth } = useWindowDimensions();
+  useRenderCount('GameScreen');
 
   useFocusEffect(
     useCallback(() => {

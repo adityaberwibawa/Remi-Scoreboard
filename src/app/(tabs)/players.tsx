@@ -17,6 +17,7 @@ import { DataErrorBanner } from '../../components/DataErrorBanner';
 import { EmptyState } from '../../components/EmptyState';
 import { PlayerAvatar } from '../../components/PlayerAvatar';
 import { StatusBanner } from '../../components/StatusBanner';
+import { useRenderCount } from '../../perf/renderStats';
 import { Colors, Common, FontFamily, MIN_TOUCH, Radius } from '../../theme';
 import { MAX_PLAYERS, MAX_NAME_LENGTH } from '../../scoring';
 import { useStore } from '../../store';
@@ -45,6 +46,7 @@ export default function PlayersScreen() {
   const [editing, setEditing] = useState<Player | null>(null);
   const [editName, setEditName] = useState('');
   const [deleting, setDeleting] = useState<Player | null>(null);
+  useRenderCount('PlayersScreen');
 
   const runAction = (action: Promise<string | null>) => {
     void action

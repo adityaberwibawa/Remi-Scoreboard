@@ -9,6 +9,7 @@ import { EmptyState } from '../../components/EmptyState';
 import { FilterTabs } from '../../components/FilterTabs';
 import { SessionCard } from '../../components/SessionCard';
 import { StatusBanner } from '../../components/StatusBanner';
+import { useRenderCount } from '../../perf/renderStats';
 import { Colors, Common, MIN_TOUCH, Radius } from '../../theme';
 import { playerName, useStore } from '../../store';
 import type { GameSession } from '../../types';
@@ -25,6 +26,8 @@ export default function SavedScreen() {
   const [query, setQuery] = useState('');
   const [actionError, setActionError] = useState<string | null>(null);
   const [deleting, setDeleting] = useState<GameSession | null>(null);
+
+  useRenderCount('SavedScreen');
 
   useFocusEffect(
     useCallback(() => {

@@ -1,5 +1,6 @@
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { MaterialIcons } from '@expo/vector-icons';
+import { useRenderCount } from '../perf/renderStats';
 import { Colors, FontFamily, Radius, Soft } from '../theme';
 import { formatDateId, ranking } from '../scoring';
 import { playerName, useStore } from '../store';
@@ -14,6 +15,7 @@ interface Props {
 
 /** Kartu ringkasan sesi: judul, meta, badge pemenang, mini-leaderboard. */
 export function SessionCard({ session, onOpen, onDelete }: Props) {
+  useRenderCount('SessionCard');
   const players = useStore((s) => s.players);
   const ranks = ranking(session);
   const activeCount = session.participants.filter((p) => p.isActive).length;

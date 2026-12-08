@@ -5,6 +5,7 @@ import type { SessionTemplate } from '../api/dto';
 import type { TemplateSource } from '../api/client';
 import { AppButton } from './AppButton';
 import { StatusBanner } from './StatusBanner';
+import { useRenderCount } from '../perf/renderStats';
 import { Colors, FontFamily, Radius, Soft } from '../theme';
 
 interface Props {
@@ -36,6 +37,7 @@ export function TemplateSection({
   onRetry,
   onSelect,
 }: Props) {
+  useRenderCount('TemplateSection');
   const hasTemplates = templates.length > 0;
   const showInitialError = !!error && !hasTemplates;
   return (

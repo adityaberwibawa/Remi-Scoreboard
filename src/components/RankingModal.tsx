@@ -1,5 +1,6 @@
 import { Modal, Pressable, StyleSheet, Text, View } from 'react-native';
 import { MaterialIcons } from '@expo/vector-icons';
+import { useRenderCount } from '../perf/renderStats';
 import { Colors, FontFamily, MIN_TOUCH, Radius, Soft } from '../theme';
 import { useStore } from '../store';
 import type { RankEntry } from '../types';
@@ -15,6 +16,7 @@ interface Props {
 
 /** Modal klasemen sementara: urutan lengkap + selisih dari pemimpin. */
 export function RankingModal({ visible, ranking, roundCount, onClose }: Props) {
+  useRenderCount('RankingModal');
   const players = useStore((s) => s.players);
   const top = ranking[0]?.total ?? 0;
   return (

@@ -10,6 +10,7 @@ import { PlayerAvatar } from '../../components/PlayerAvatar';
 import { SessionCard } from '../../components/SessionCard';
 import { TemplateSection } from '../../components/TemplateSection';
 import { useSessionTemplates } from '../../api/useSessionTemplates';
+import { useRenderCount } from '../../perf/renderStats';
 import { profileNameOrFallback } from '../../profile/model';
 import { useProfileStore } from '../../profile/store';
 import { Colors, Common, FontFamily, MIN_TOUCH, Radius } from '../../theme';
@@ -23,6 +24,7 @@ export default function HomeScreen() {
   const displayName = profileNameOrFallback(useProfileStore((s) => s.displayName));
   const { templates, loading, refreshing, error, source, cachedAt, retry } = useSessionTemplates();
   const ongoing = sessions.find((s) => s.status === 'ongoing');
+  useRenderCount('HomeScreen');
 
   useFocusEffect(
     useCallback(() => {

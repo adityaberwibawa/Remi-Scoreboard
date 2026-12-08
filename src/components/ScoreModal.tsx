@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react';
 import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { MaterialIcons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useRenderCount } from '../perf/renderStats';
 import { Colors, FontFamily, MIN_TOUCH, Radius } from '../theme';
 import type { Player } from '../types';
 import { AppButton } from './AppButton';
@@ -30,6 +31,7 @@ interface Props {
  * Komponen di-mount hanya saat dibuka agar nilai awal selalu sesuai ronde.
  */
 export function ScoreModal({ title, subtitle, players, saveLabel, onSave, onClose, saving }: Props) {
+  useRenderCount('ScoreModal');
   const insets = useSafeAreaInsets();
   const [values, setValues] = useState<Record<string, string>>(() => {
     const seed: Record<string, string> = {};

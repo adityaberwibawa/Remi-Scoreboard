@@ -16,6 +16,7 @@ import { AppHeader } from '../components/AppHeader';
 import { DataErrorBanner } from '../components/DataErrorBanner';
 import { PlayerAvatar } from '../components/PlayerAvatar';
 import { StatusBanner } from '../components/StatusBanner';
+import { useRenderCount } from '../perf/renderStats';
 import { Colors, Common, FontFamily, MIN_TOUCH, Radius, Soft } from '../theme';
 import {
   MAX_NAME_LENGTH,
@@ -68,6 +69,7 @@ export default function CreateScreen() {
   const [dealerId, setDealerId] = useState<string | null>(null);
   const [targetEnabled, setTargetEnabled] = useState(defaultTargetEnabled);
   const [target, setTarget] = useState(String(defaultTarget));
+  useRenderCount('CreateScreen');
 
   const inclusion: Record<string, boolean> = useMemo(() => {
     if (included) return included;

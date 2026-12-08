@@ -23,6 +23,7 @@ import { StatusBanner } from '../../components/StatusBanner';
 import { useCurrentLocation } from '../../hooks/useCurrentLocation';
 import { useGeofence } from '../../hooks/useGeofence';
 import { useReverseGeocode } from '../../hooks/useReverseGeocode';
+import { useRenderCount } from '../../perf/renderStats';
 import {
   GEOFENCE_RADIUS_PRESETS,
   clampRadius,
@@ -91,6 +92,7 @@ export default function LocationScreen() {
   const [radiusOverride, setRadiusOverride] = useState<number | null>(null);
   const [radiusInputOverride, setRadiusInputOverride] = useState<string | null>(null);
   const [enabledOverride, setEnabledOverride] = useState<boolean | null>(null);
+  useRenderCount('LocationScreen');
 
   const currentLocation = useCurrentLocation(focused);
   const currentLatitude = currentLocation.location?.coords.latitude;

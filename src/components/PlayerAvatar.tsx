@@ -1,4 +1,5 @@
 import { Image, StyleSheet, Text, View } from 'react-native';
+import { useRenderCount } from '../perf/renderStats';
 import { AvatarTint, Colors, FontFamily } from '../theme';
 import { initialsOf } from '../scoring';
 import type { Avatar } from '../types';
@@ -11,6 +12,7 @@ interface Props {
 
 /** Avatar lingkaran: foto atau inisial 2 huruf dengan tint. */
 export function PlayerAvatar({ name, avatar, size = 44 }: Props) {
+  useRenderCount('PlayerAvatar');
   if (avatar.type === 'photo' && avatar.photoUri) {
     return (
       <Image
