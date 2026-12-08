@@ -6,6 +6,7 @@ import {
   ScrollView,
   StyleSheet,
   Text,
+  TextInput,
   View,
 } from 'react-native';
 import { MaterialIcons } from '@expo/vector-icons';
@@ -28,8 +29,9 @@ import {
 import { useNotificationStore, type PushStatus } from '../../notifications/store';
 import { parseSnapshot } from '../../sync/snapshot';
 import type { Snapshot } from '../../sync/snapshot';
-import { Colors, Common, FontFamily, Radius, Soft } from '../../theme';
+import { Colors, Common, FontFamily, MIN_TOUCH, Radius, Soft } from '../../theme';
 import { useStore } from '../../store';
+import { MAX_DISPLAY_NAME_LENGTH, useUserStore } from '../../userStore';
 
 type BusyAction = 'logout' | 'backup' | 'restore' | 'push' | 'testPush' | null;
 type ConfirmAction = 'logout' | 'backup' | 'restore' | 'applyRestore' | null;
@@ -97,6 +99,11 @@ export default function AccountScreen() {
   const pushStatus = useNotificationStore((s) => s.pushStatus);
   const lastNotification = useNotificationStore((s) => s.lastNotification);
   const resetNotificationState = useNotificationStore((s) => s.resetNotificationState);
+  // Satu sumber data nama tampilan — sama dengan yang dibaca Home & Pengaturan.
+  const displayName = useUserStore((s) => s.displayName);
+  const setDisplayName = useUserStore((s) => s.setDisplayName);
+  const [nameDraft, setNameDraft] = useState<string | null>(null);
+  const [nameError, setNameError] = useState<string | null>(null);
 
   const [busyAction, setBusyAction] = useState<BusyAction>(null);
   const [error, setError] = useState<string | null>(null);
@@ -251,6 +258,18 @@ export default function AccountScreen() {
     if (confirm === 'applyRestore') setPendingRestore(null);
   };
 
+  const saveDisplayName = () => {
+    const error = setDisplayName(nameDraft ?? displayName);
+    if (error) {
+      setNameError(error);
+      return;
+    }
+    setNameError(null);
+    setNameDraft(null);
+    setError(null);
+    setNotice('Nama tampilan diperbarui. Nilai yang sama tampil di Home dan Pengaturan.');
+  };
+
   return (
     <View style={Common.screen}>
       <AppHeader title="Akun" subtitle="Cadangan cloud untuk pemain & sesi" />
@@ -270,6 +289,42 @@ export default function AccountScreen() {
             ) : null}
             {error ? <StatusBanner tone="error" text={error} style={styles.banner} /> : null}
             {notice ? <StatusBanner tone="success" text={notice} style={styles.banner} /> : null}
+
+            <View style={styles.card}>
+              <Text accessibilityRole="header" style={styles.cardTitle}>
+                Profil
+              </Text>
+              <Text style={styles.mutedText}>
+                Satu nama tampilan untuk Home, Profil, dan Pengaturan. Disimpan lokal di perangkat
+                ini.
+              </Text>
+              <TextInput
+                accessibilityLabel="Nama tampilan"
+                accessibilityHint={`Maksimal ${MAX_DISPLAY_NAME_LENGTH} karakter`}
+                value={nameDraft ?? displayName}
+                onChangeText={(value) => {
+                  setNameDraft(value);
+                  setNameError(null);
+                }}
+                placeholder="Masukkan nama tampilan"
+                placeholderTextColor={Colors.muted}
+                maxLength={MAX_DISPLAY_NAME_LENGTH}
+                returnKeyType="done"
+                onSubmitEditing={saveDisplayName}
+                style={styles.nameInput}
+              />
+              {nameError ? (
+                <Text accessibilityRole="alert" style={styles.errorText}>
+                  {nameError}
+                </Text>
+              ) : null}
+              <AppButton
+                label="Simpan Nama"
+                disabled={(nameDraft ?? displayName).trim() === displayName}
+                disabledReason="Nama sudah sama dengan yang tersimpan."
+                onPress={saveDisplayName}
+              />
+            </View>
 
             {!configured ? (
               <View style={styles.card}>
@@ -504,6 +559,19 @@ const styles = StyleSheet.create({
   },
   cardTitle: { color: Colors.ink, fontFamily: FontFamily.display, fontSize: 16 },
   mutedText: { color: Colors.muted, fontFamily: FontFamily.body, fontSize: 13, lineHeight: 19 },
+  nameInput: {
+    minHeight: MIN_TOUCH,
+    backgroundColor: Colors.raised,
+    borderWidth: 1,
+    borderColor: Colors.border,
+    borderRadius: Radius.md,
+    color: Colors.ink,
+    fontFamily: FontFamily.body,
+    fontSize: 15,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+  },
+  errorText: { color: Colors.danger, fontFamily: FontFamily.bodyMedium, fontSize: 13 },
   banner: { marginBottom: 12 },
   profileRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   profileIcon: {
