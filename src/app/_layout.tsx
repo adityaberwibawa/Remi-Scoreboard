@@ -1,5 +1,7 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, AppState, StyleSheet, Text, View } from 'react-native';
+import { MaterialIcons } from '@expo/vector-icons';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
   router,
   SplashScreen,
@@ -17,7 +19,7 @@ import {
 } from '@expo-google-fonts/inter';
 import { SpaceGrotesk_700Bold } from '@expo-google-fonts/space-grotesk';
 import { StatusBar } from 'expo-status-bar';
-import { Colors } from '../theme';
+import { Colors, FontFamily, Radius } from '../theme';
 import { useStore } from '../store';
 import { useAuth } from '../auth/useAuth';
 import { AuthProvider, useAuthSession } from '../auth/AuthContext';
@@ -45,6 +47,14 @@ export function ErrorBoundary({ error, retry }: ErrorBoundaryProps) {
   );
 }
 
+/** Format durasi absen untuk banner lifecycle. */
+function formatAway(seconds: number): string {
+  if (seconds < 60) return `${seconds} detik`;
+  const minutes = Math.round(seconds / 60);
+  if (minutes < 60) return `${minutes} menit`;
+  return `${Math.round(minutes / 60)} jam`;
+}
+
 export default function RootLayout() {
   return (
     <AuthProvider>
@@ -54,6 +64,7 @@ export default function RootLayout() {
 }
 
 function RootNavigator() {
+  const insets = useSafeAreaInsets();
   const [fontsLoaded, fontError] = useFonts({
     Inter_400Regular,
     Inter_500Medium,
@@ -77,6 +88,10 @@ function RootNavigator() {
   const checkAutoLock = useAuth((s) => s.checkAutoLock);
   const { configured, status: sessionStatus } = useAuthSession();
   const sessionLoading = configured && sessionStatus === 'loading';
+  // Banner lifecycle: tampil saat kembali dari background, hilang otomatis.
+  const [lifecycleNotice, setLifecycleNotice] = useState<string | null>(null);
+  const backgroundedAtRef = useRef<number | null>(null);
+  const noticeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
     loadAll().catch(() => undefined);
@@ -92,11 +107,32 @@ function RootNavigator() {
 
   useEffect(() => {
     const sub = AppState.addEventListener('change', (state) => {
-      if (state === 'background') markBackground();
-      if (state === 'active') checkAutoLock();
+      if (state === 'background') {
+        markBackground();
+        backgroundedAtRef.current = Date.now();
+      }
+      if (state === 'active') {
+        checkAutoLock();
+        // Kembali dari background: segarkan data lokal agar UI tetap konsisten
+        // dengan sumber kebenaran (SQLite) lalu umumkan lewat banner singkat.
+        loadAll().catch(() => undefined);
+        const awayAt = backgroundedAtRef.current;
+        backgroundedAtRef.current = null;
+        const awaySeconds = awayAt ? Math.max(1, Math.round((Date.now() - awayAt) / 1000)) : null;
+        setLifecycleNotice(
+          awaySeconds
+            ? `Kembali setelah absen ${formatAway(awaySeconds)}. Data lokal disegarkan.`
+            : 'Kembali ke aplikasi. Data lokal disegarkan.',
+        );
+        if (noticeTimerRef.current) clearTimeout(noticeTimerRef.current);
+        noticeTimerRef.current = setTimeout(() => setLifecycleNotice(null), 5000);
+      }
     });
-    return () => sub.remove();
-  }, [markBackground, checkAutoLock]);
+    return () => {
+      sub.remove();
+      if (noticeTimerRef.current) clearTimeout(noticeTimerRef.current);
+    };
+  }, [markBackground, checkAutoLock, loadAll]);
 
   useEffect(() => {
     if (!authReady || !ready || !navReady || loadError || sessionLoading) return;
@@ -212,6 +248,14 @@ function RootNavigator() {
             options={{ presentation: 'card', gestureEnabled: true }}
           />
         </Stack>
+        {lifecycleNotice ? (
+          <View pointerEvents="none" style={[styles.noticeWrap, { top: insets.top + 56 }]}>
+            <View accessibilityRole="alert" style={styles.noticePill}>
+              <MaterialIcons name="sync" size={14} color={Colors.accent} />
+              <Text style={styles.noticeText}>{lifecycleNotice}</Text>
+            </View>
+          </View>
+        ) : null}
         <NetworkBanner />
       </View>
     </>
@@ -220,6 +264,26 @@ function RootNavigator() {
 
 const styles = StyleSheet.create({
   app: { flex: 1 },
+  noticeWrap: {
+    position: 'absolute',
+    left: 16,
+    right: 16,
+    alignItems: 'center',
+    zIndex: 30,
+  },
+  noticePill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    backgroundColor: Colors.card,
+    borderWidth: 1,
+    borderColor: Colors.accent,
+    borderRadius: Radius.full,
+    paddingHorizontal: 12,
+    paddingVertical: 7,
+    maxWidth: '100%',
+  },
+  noticeText: { color: Colors.accent, fontFamily: FontFamily.bodyMedium, fontSize: 12 },
   loading: {
     flex: 1,
     backgroundColor: Colors.base,
