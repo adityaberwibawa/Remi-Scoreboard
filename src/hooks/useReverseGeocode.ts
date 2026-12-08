@@ -10,8 +10,17 @@ export function useReverseGeocode(point: GeoPoint | null) {
   const [error, setError] = useState<string | null>(null);
   const lastPointRef = useRef<GeoPoint | null>(null);
   const requestIdRef = useRef(0);
+  const aliveRef = useRef(true);
+
+  useEffect(() => {
+    aliveRef.current = true;
+    return () => {
+      aliveRef.current = false;
+    };
+  }, []);
 
   const geocode = useCallback(async (target: GeoPoint, force: boolean) => {
+    if (!aliveRef.current) return;
     if (!force && lastPointRef.current) {
       const moved = distanceMeters(lastPointRef.current, target);
       if (Number.isFinite(moved) && moved < MIN_MOVE_METERS) return;
@@ -24,15 +33,15 @@ export function useReverseGeocode(point: GeoPoint | null) {
     setAddress('');
     try {
       const formatted = await reverseGeocodeAddress(target, { force });
-      if (requestIdRef.current !== requestId) return;
+      if (!aliveRef.current || requestIdRef.current !== requestId) return;
       setAddress(formatted);
       if (!formatted) setError('Alamat tidak ditemukan. Koordinat tetap bisa dipakai.');
     } catch {
-      if (requestIdRef.current !== requestId) return;
+      if (!aliveRef.current || requestIdRef.current !== requestId) return;
       setAddress('');
       setError('Gagal mengambil alamat. Koordinat tetap bisa dipakai.');
     } finally {
-      if (requestIdRef.current === requestId) setLoading(false);
+      if (aliveRef.current && requestIdRef.current === requestId) setLoading(false);
     }
   }, []);
 

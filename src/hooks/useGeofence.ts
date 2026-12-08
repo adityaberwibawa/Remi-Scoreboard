@@ -36,16 +36,24 @@ export function useGeofence(current: GeoPoint | null) {
   const lastInsideRef = useRef<boolean | null>(null);
   const lastZoneSignatureRef = useRef<string | null>(null);
   const zoneRef = useRef<GeofenceZone | null>(null);
+  const aliveRef = useRef(true);
+
+  useEffect(() => {
+    aliveRef.current = true;
+    return () => {
+      aliveRef.current = false;
+    };
+  }, []);
 
   const checkNotificationPermission = useCallback(async () => {
     const result = await getGeofenceNotificationPermissionAsync();
-    setNotificationPermission(result);
+    if (aliveRef.current) setNotificationPermission(result);
     return result;
   }, []);
 
   const syncMonitoring = useCallback(async (next: GeofenceZone | null) => {
     const result = await applyGeofenceMonitoring(next);
-    setMonitoring(result);
+    if (aliveRef.current) setMonitoring(result);
     return result;
   }, []);
 
@@ -56,6 +64,7 @@ export function useGeofence(current: GeoPoint | null) {
         readGeofenceZone(),
         fetchGeofenceEvents(20),
       ]);
+      if (!aliveRef.current) return;
       zoneRef.current = saved;
       setZoneState(saved);
       setEvents(latest);
@@ -64,13 +73,14 @@ export function useGeofence(current: GeoPoint | null) {
         lastInsideRef.current = null;
         lastZoneSignatureRef.current = null;
         await clearGeofenceState().catch(() => undefined);
+        if (!aliveRef.current) return;
       }
       await syncMonitoring(saved);
       void checkNotificationPermission();
     } catch {
-      setError('Gagal memuat area geofence. Coba lagi.');
+      if (aliveRef.current) setError('Gagal memuat area geofence. Coba lagi.');
     } finally {
-      setLoading(false);
+      if (aliveRef.current) setLoading(false);
     }
   }, [checkNotificationPermission, syncMonitoring]);
 
@@ -82,12 +92,14 @@ export function useGeofence(current: GeoPoint | null) {
       try {
         const previous = zoneRef.current;
         await saveGeofenceZone(next);
+        if (!aliveRef.current) return false;
 
         const areaChanged =
           !previous ||
           geofenceAreaSignature(previous) !== geofenceAreaSignature(next);
         if (!next.enabled || areaChanged) {
           await clearGeofenceState();
+          if (!aliveRef.current) return false;
         }
 
         zoneRef.current = next;
@@ -96,9 +108,11 @@ export function useGeofence(current: GeoPoint | null) {
         lastZoneSignatureRef.current = geofenceAreaSignature(next);
 
         const result = await syncMonitoring(next);
+        if (!aliveRef.current) return false;
         let notification = notificationPermission;
         if (next.enabled) {
           notification = await requestGeofenceNotificationPermissionAsync();
+          if (!aliveRef.current) return false;
           setNotificationPermission(notification);
         }
 
@@ -118,10 +132,10 @@ export function useGeofence(current: GeoPoint | null) {
         }
         return true;
       } catch {
-        setError('Gagal menyimpan area geofence. Coba lagi.');
+        if (aliveRef.current) setError('Gagal menyimpan area geofence. Coba lagi.');
         return false;
       } finally {
-        setSaving(false);
+        if (aliveRef.current) setSaving(false);
       }
     },
     [notificationPermission, syncMonitoring],
@@ -133,30 +147,33 @@ export function useGeofence(current: GeoPoint | null) {
     setNotice(null);
     try {
       await deleteGeofenceZone();
+      if (!aliveRef.current) return false;
       zoneRef.current = null;
       setZoneState(null);
       setEvents([]);
       lastInsideRef.current = null;
       lastZoneSignatureRef.current = null;
       await syncMonitoring(null);
+      if (!aliveRef.current) return false;
       setNotice('Area geofence dihapus.');
       return true;
     } catch {
-      setError('Gagal menghapus area geofence. Coba lagi.');
+      if (aliveRef.current) setError('Gagal menghapus area geofence. Coba lagi.');
       return false;
     } finally {
-      setSaving(false);
+      if (aliveRef.current) setSaving(false);
     }
   }, [syncMonitoring]);
 
   const clearHistory = useCallback(async (): Promise<boolean> => {
     try {
       await clearGeofenceEvents();
+      if (!aliveRef.current) return false;
       setEvents([]);
       setNotice('Riwayat geofence dibersihkan.');
       return true;
     } catch {
-      setError('Gagal membersihkan riwayat geofence.');
+      if (aliveRef.current) setError('Gagal membersihkan riwayat geofence.');
       return false;
     }
   }, []);
@@ -166,15 +183,19 @@ export function useGeofence(current: GeoPoint | null) {
     setNotice(null);
     try {
       let foreground = await Location.getForegroundPermissionsAsync();
+      if (!aliveRef.current) return { mode: 'off' };
       if (foreground.status !== 'granted') {
         foreground = await Location.requestForegroundPermissionsAsync();
+        if (!aliveRef.current) return { mode: 'off' };
       }
       if (foreground.status !== 'granted') {
         setNotice('Izin lokasi dasar diperlukan sebelum mengaktifkan latar belakang.');
         return syncMonitoring(zoneRef.current);
       }
       const background = await Location.requestBackgroundPermissionsAsync();
+      if (!aliveRef.current) return { mode: 'off' };
       const result = await syncMonitoring(zoneRef.current);
+      if (!aliveRef.current) return result;
       if (background.status === 'granted' && result.mode === 'background') {
         setNotice('Pemantauan latar belakang aktif.');
       } else if (background.status !== 'granted') {
@@ -188,7 +209,7 @@ export function useGeofence(current: GeoPoint | null) {
       }
       return result;
     } catch {
-      setError('Gagal meminta izin lokasi latar belakang.');
+      if (aliveRef.current) setError('Gagal meminta izin lokasi latar belakang.');
       return { mode: 'foreground', reason: 'error' };
     }
   }, [syncMonitoring]);
@@ -197,6 +218,7 @@ export function useGeofence(current: GeoPoint | null) {
     setError(null);
     setNotice(null);
     const result = await requestGeofenceNotificationPermissionAsync();
+    if (!aliveRef.current) return result;
     setNotificationPermission(result);
     if (result === 'granted') {
       setNotice('Notifikasi area bermain aktif.');
@@ -237,11 +259,15 @@ export function useGeofence(current: GeoPoint | null) {
       ...eventPoint,
     })
       .then((inserted) => {
-        if (!inserted) return;
+        if (!inserted || !aliveRef.current) return;
         void notifyGeofenceTransition(inserted, zone.name);
-        return fetchGeofenceEvents(20).then(setEvents);
+        return fetchGeofenceEvents(20).then((next) => {
+          if (aliveRef.current) setEvents(next);
+        });
       })
-      .catch(() => setError('Gagal mencatat event geofence.'));
+      .catch(() => {
+        if (aliveRef.current) setError('Gagal mencatat event geofence.');
+      });
   }, [current, zone]);
 
   const status = useMemo(() => {
