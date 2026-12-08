@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { memo, useCallback, useMemo, useState } from 'react';
 import {
   Pressable,
   ScrollView,
@@ -48,13 +48,47 @@ export default function PlayersScreen() {
   const [deleting, setDeleting] = useState<Player | null>(null);
   useRenderCount('PlayersScreen');
 
-  const runAction = (action: Promise<string | null>) => {
+  const runAction = useCallback((action: Promise<string | null>) => {
     void action
       .then((error) => {
         if (error) setActionError(error);
       })
       .catch(() => setActionError('Terjadi kesalahan. Coba lagi.'));
-  };
+  }, []);
+
+  const handlePickAvatar = useCallback((id: string) => setPickerFor(id), []);
+  const handleCycleSuit = useCallback(
+    (id: string) => {
+      runAction(cycleSuit(id));
+    },
+    [cycleSuit, runAction],
+  );
+  const handleSetDealer = useCallback(
+    (id: string) => {
+      runAction(setDealer(id));
+    },
+    [runAction, setDealer],
+  );
+  const handleMove = useCallback(
+    (id: string, delta: -1 | 1) => {
+      runAction(movePlayer(id, delta));
+    },
+    [movePlayer, runAction],
+  );
+  const handleEdit = useCallback((player: Player) => {
+    setActionError(null);
+    setEditing(player);
+    setEditName(player.name);
+  }, []);
+  const handleDelete = useCallback((player: Player) => {
+    setActionError(null);
+    setDeleting(player);
+  }, []);
+
+  const pickerPlayer = useMemo(
+    () => (pickerFor && pickerFor !== 'new' ? players.find((p) => p.id === pickerFor) : undefined),
+    [pickerFor, players],
+  );
 
   const submitAdd = async () => {
     if (adding) return;
@@ -166,112 +200,18 @@ export default function PlayersScreen() {
           ) : (
             <View style={styles.roster}>
               {players.map((player, index) => (
-                <View
+                <PlayerRow
                   key={player.id}
-                  accessible
-                  accessibilityLabel={`${player.name}, posisi ${index + 1}${
-                    player.isDealer ? ', dealer awal' : ''
-                  }`}
-                  style={styles.playerCard}>
-                  <Text style={styles.seat}>{index + 1}</Text>
-                  <Pressable
-                    accessibilityRole="button"
-                    accessibilityLabel={`Ubah avatar ${player.name}`}
-                    onPress={() => setPickerFor(player.id)}
-                    hitSlop={4}>
-                    <PlayerAvatar name={player.name} avatar={player.avatar} size={44} />
-                  </Pressable>
-                  <Pressable
-                    accessibilityRole="button"
-                    accessibilityLabel={`Lambang ${player.name}: ${player.suit}. Ketuk untuk ganti.`}
-                    onPress={() => runAction(cycleSuit(player.id))}
-                    style={styles.suit}>
-                    <Text
-                      style={[
-                        styles.suitGlyph,
-                        (player.suit === '♥' || player.suit === '♦') && styles.suitRed,
-                      ]}>
-                      {player.suit}
-                    </Text>
-                  </Pressable>
-                  <View style={styles.info}>
-                    <Text style={styles.playerName} numberOfLines={1}>
-                      {player.name}
-                    </Text>
-                    <View style={styles.subRow}>
-                      <Pressable
-                        accessibilityRole="radio"
-                        accessibilityState={{ selected: player.isDealer }}
-                        accessibilityLabel={
-                          player.isDealer
-                            ? `${player.name} adalah dealer awal`
-                            : `Jadikan ${player.name} dealer awal`
-                        }
-                        onPress={() => runAction(setDealer(player.id))}
-                        style={styles.dealerBtn}>
-                        <MaterialIcons
-                          name={player.isDealer ? 'stars' : 'radio-button-unchecked'}
-                          size={14}
-                          color={player.isDealer ? Colors.gold : Colors.muted}
-                        />
-                        <Text style={[styles.dealerText, player.isDealer && styles.dealerActive]}>
-                          {player.isDealer ? 'Dealer Awal' : 'Jadikan Dealer'}
-                        </Text>
-                      </Pressable>
-                      <Text style={styles.stats}>
-                        • {player.gamesPlayed} game{player.wins > 0 ? `, ${player.wins} menang` : ''}
-                      </Text>
-                    </View>
-                  </View>
-                  <View style={styles.actions}>
-                    <Pressable
-                      accessibilityRole="button"
-                      accessibilityLabel={`Pindahkan ${player.name} naik`}
-                      disabled={index === 0}
-                      onPress={() => runAction(movePlayer(player.id, -1))}
-                      style={styles.iconBtn}>
-                      <MaterialIcons
-                        name="arrow-upward"
-                        size={18}
-                        color={index === 0 ? Colors.border : Colors.muted}
-                      />
-                    </Pressable>
-                    <Pressable
-                      accessibilityRole="button"
-                      accessibilityLabel={`Pindahkan ${player.name} turun`}
-                      disabled={index === players.length - 1}
-                      onPress={() => runAction(movePlayer(player.id, 1))}
-                      style={styles.iconBtn}>
-                      <MaterialIcons
-                        name="arrow-downward"
-                        size={18}
-                        color={index === players.length - 1 ? Colors.border : Colors.muted}
-                      />
-                    </Pressable>
-                    <Pressable
-                      accessibilityRole="button"
-                      accessibilityLabel={`Ubah nama ${player.name}`}
-                      onPress={() => {
-                        setActionError(null);
-                        setEditing(player);
-                        setEditName(player.name);
-                      }}
-                      style={styles.iconBtn}>
-                      <MaterialIcons name="edit" size={18} color={Colors.muted} />
-                    </Pressable>
-                    <Pressable
-                      accessibilityRole="button"
-                      accessibilityLabel={`Hapus ${player.name}`}
-                      accessibilityHint="Meminta konfirmasi sebelum menghapus"
-                      onPress={() => {
-                        setActionError(null);
-                        setDeleting(player);
-                      }}
-                      style={styles.iconBtn}>
-                      <MaterialIcons name="delete-outline" size={18} color={Colors.muted} />
-                    </Pressable>
-                  </View>
-                </View>
+                  player={player}
+                  index={index}
+                  totalCount={players.length}
+                  onPickAvatar={handlePickAvatar}
+                  onCycleSuit={handleCycleSuit}
+                  onSetDealer={handleSetDealer}
+                  onMove={handleMove}
+                  onEdit={handleEdit}
+                  onDelete={handleDelete}
+                />
               ))}
             </View>
           )}
@@ -279,12 +219,8 @@ export default function PlayersScreen() {
       </ScrollView>
       {pickerFor !== null ? (
         <AvatarPicker
-          playerName={pickerFor === 'new' ? name.trim() || 'Pemain Baru' : (players.find((p) => p.id === pickerFor)?.name ?? '')}
-          initial={
-            pickerFor === 'new'
-              ? avatarDraft
-              : (players.find((p) => p.id === pickerFor)?.avatar ?? avatarDraft)
-          }
+          playerName={pickerFor === 'new' ? name.trim() || 'Pemain Baru' : (pickerPlayer?.name ?? '')}
+          initial={pickerFor === 'new' ? avatarDraft : (pickerPlayer?.avatar ?? avatarDraft)}
           onClose={() => setPickerFor(null)}
           onApply={(avatar) => {
             if (pickerFor === 'new') {
@@ -327,6 +263,134 @@ export default function PlayersScreen() {
     </View>
   );
 }
+
+interface PlayerRowProps {
+  player: Player;
+  index: number;
+  totalCount: number;
+  onPickAvatar: (id: string) => void;
+  onCycleSuit: (id: string) => void;
+  onSetDealer: (id: string) => void;
+  onMove: (id: string, delta: -1 | 1) => void;
+  onEdit: (player: Player) => void;
+  onDelete: (player: Player) => void;
+}
+
+const PlayerRow = memo(function PlayerRow({
+  player,
+  index,
+  totalCount,
+  onPickAvatar,
+  onCycleSuit,
+  onSetDealer,
+  onMove,
+  onEdit,
+  onDelete,
+}: PlayerRowProps) {
+  useRenderCount('PlayerRow');
+  const isFirst = index === 0;
+  const isLast = index === totalCount - 1;
+  return (
+    <View
+      accessible
+      accessibilityLabel={`${player.name}, posisi ${index + 1}${
+        player.isDealer ? ', dealer awal' : ''
+      }`}
+      style={styles.playerCard}>
+      <Text style={styles.seat}>{index + 1}</Text>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={`Ubah avatar ${player.name}`}
+        onPress={() => onPickAvatar(player.id)}
+        hitSlop={4}>
+        <PlayerAvatar name={player.name} avatar={player.avatar} size={44} />
+      </Pressable>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={`Lambang ${player.name}: ${player.suit}. Ketuk untuk ganti.`}
+        onPress={() => onCycleSuit(player.id)}
+        style={styles.suit}>
+        <Text
+          style={[
+            styles.suitGlyph,
+            (player.suit === '♥' || player.suit === '♦') && styles.suitRed,
+          ]}>
+          {player.suit}
+        </Text>
+      </Pressable>
+      <View style={styles.info}>
+        <Text style={styles.playerName} numberOfLines={1}>
+          {player.name}
+        </Text>
+        <View style={styles.subRow}>
+          <Pressable
+            accessibilityRole="radio"
+            accessibilityState={{ selected: player.isDealer }}
+            accessibilityLabel={
+              player.isDealer
+                ? `${player.name} adalah dealer awal`
+                : `Jadikan ${player.name} dealer awal`
+            }
+            onPress={() => onSetDealer(player.id)}
+            style={styles.dealerBtn}>
+            <MaterialIcons
+              name={player.isDealer ? 'stars' : 'radio-button-unchecked'}
+              size={14}
+              color={player.isDealer ? Colors.gold : Colors.muted}
+            />
+            <Text style={[styles.dealerText, player.isDealer && styles.dealerActive]}>
+              {player.isDealer ? 'Dealer Awal' : 'Jadikan Dealer'}
+            </Text>
+          </Pressable>
+          <Text style={styles.stats}>
+            • {player.gamesPlayed} game{player.wins > 0 ? `, ${player.wins} menang` : ''}
+          </Text>
+        </View>
+      </View>
+      <View style={styles.actions}>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={`Pindahkan ${player.name} naik`}
+          disabled={isFirst}
+          onPress={() => onMove(player.id, -1)}
+          style={styles.iconBtn}>
+          <MaterialIcons
+            name="arrow-upward"
+            size={18}
+            color={isFirst ? Colors.border : Colors.muted}
+          />
+        </Pressable>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={`Pindahkan ${player.name} turun`}
+          disabled={isLast}
+          onPress={() => onMove(player.id, 1)}
+          style={styles.iconBtn}>
+          <MaterialIcons
+            name="arrow-downward"
+            size={18}
+            color={isLast ? Colors.border : Colors.muted}
+          />
+        </Pressable>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={`Ubah nama ${player.name}`}
+          onPress={() => onEdit(player)}
+          style={styles.iconBtn}>
+          <MaterialIcons name="edit" size={18} color={Colors.muted} />
+        </Pressable>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={`Hapus ${player.name}`}
+          accessibilityHint="Meminta konfirmasi sebelum menghapus"
+          onPress={() => onDelete(player)}
+          style={styles.iconBtn}>
+          <MaterialIcons name="delete-outline" size={18} color={Colors.muted} />
+        </Pressable>
+      </View>
+    </View>
+  );
+});
 
 const styles = StyleSheet.create({
   list: { paddingHorizontal: 16, paddingTop: 16, gap: 16 },
