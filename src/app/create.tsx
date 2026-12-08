@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { memo, useCallback, useMemo, useState } from 'react';
 import {
   Pressable,
   ScrollView,
@@ -28,6 +28,68 @@ import {
   validateTargetScore,
 } from '../scoring';
 import { useStore } from '../store';
+import type { Player } from '../types';
+
+interface PlayerRowProps {
+  player: Player;
+  index: number;
+  included: boolean;
+  isDealer: boolean;
+  onToggle: (id: string) => void;
+  onMakeDealer: (id: string) => void;
+}
+
+/** Baris pemain di-memo agar centang satu pemain tidak me-render ulang semua baris. */
+const PlayerRow = memo(function PlayerRow({
+  player,
+  index,
+  included,
+  isDealer,
+  onToggle,
+  onMakeDealer,
+}: PlayerRowProps) {
+  const handleToggle = useCallback(() => onToggle(player.id), [onToggle, player.id]);
+  const handleDealer = useCallback(() => onMakeDealer(player.id), [onMakeDealer, player.id]);
+  const on = included;
+  return (
+    <View
+      accessible
+      accessibilityLabel={`${player.name}, kursi ${index + 1}${
+        on ? ', ikut main' : ', tidak ikut'
+      }${isDealer ? ', dealer awal' : ''}`}
+      style={[styles.playerCard, !on && styles.playerOff]}>
+      <Pressable
+        accessibilityRole="checkbox"
+        accessibilityState={{ checked: on }}
+        accessibilityLabel={`Sertakan ${player.name} di permainan`}
+        onPress={handleToggle}
+        style={[styles.check, on && styles.checkOn]}>
+        {on ? <MaterialIcons name="check" size={18} color={Colors.onAccent} /> : null}
+      </Pressable>
+      <PlayerAvatar name={player.name} avatar={player.avatar} size={40} />
+      <View style={styles.playerInfo}>
+        <Text style={styles.playerName} numberOfLines={1}>
+          {player.name}
+        </Text>
+        {isDealer ? <Text style={styles.dealerTag}>Dealer Awal</Text> : null}
+      </View>
+      <Pressable
+        accessibilityRole="radio"
+        accessibilityState={{ selected: isDealer }}
+        accessibilityLabel={
+          isDealer ? `${player.name} dealer awal` : `Jadikan ${player.name} dealer awal`
+        }
+        onPress={handleDealer}
+        style={styles.dealerBtn}>
+        <MaterialIcons
+          name={isDealer ? 'stars' : 'radio-button-unchecked'}
+          size={18}
+          color={isDealer ? Colors.gold : Colors.muted}
+        />
+      </Pressable>
+    </View>
+  );
+});
 
 export default function CreateScreen() {
   const insets = useSafeAreaInsets();
@@ -76,9 +138,17 @@ export default function CreateScreen() {
   const targetNum = Number.parseInt(target, 10);
   const targetError = targetEnabled ? validateTargetScore(targetNum) : null;
 
-  const toggleInclude = (id: string) => {
-    setIncluded({ ...inclusion, [id]: inclusion[id] === false });
-  };
+  const toggleInclude = useCallback(
+    (id: string) => {
+      setIncluded((prev) => {
+        const base = prev ?? Object.fromEntries(players.map((p) => [p.id, true]));
+        return { ...base, [id]: base[id] === false };
+      });
+    },
+    [players],
+  );
+
+  const makeDealer = useCallback((id: string) => setDealerId(id), []);
 
   const submitQuickAdd = async () => {
     if (addingQuick) return;
@@ -195,51 +265,17 @@ export default function CreateScreen() {
             </Text>
           ) : null}
           <Text style={styles.hint}>Urutan posisi duduk / giliran awal. Min 2, maks 6.</Text>
-          {players.map((player, index) => {
-            const on = inclusion[player.id] !== false;
-            const isDealer = activeDealer === player.id;
-            return (
-              <View
-                key={player.id}
-                accessible
-                accessibilityLabel={`${player.name}, kursi ${index + 1}${
-                  on ? ', ikut main' : ', tidak ikut'
-                }${isDealer ? ', dealer awal' : ''}`}
-                style={[styles.playerCard, !on && styles.playerOff]}>
-                <Pressable
-                  accessibilityRole="checkbox"
-                  accessibilityState={{ checked: on }}
-                  accessibilityLabel={`Sertakan ${player.name} di permainan`}
-                  onPress={() => toggleInclude(player.id)}
-                  style={[styles.check, on && styles.checkOn]}>
-                  {on ? <MaterialIcons name="check" size={18} color={Colors.onAccent} /> : null}
-                </Pressable>
-                <PlayerAvatar name={player.name} avatar={player.avatar} size={40} />
-                <View style={styles.playerInfo}>
-                  <Text style={styles.playerName} numberOfLines={1}>
-                    {player.name}
-                  </Text>
-                  {isDealer ? <Text style={styles.dealerTag}>Dealer Awal</Text> : null}
-                </View>
-                <Pressable
-                  accessibilityRole="radio"
-                  accessibilityState={{ selected: isDealer }}
-                  accessibilityLabel={
-                    isDealer
-                      ? `${player.name} dealer awal`
-                      : `Jadikan ${player.name} dealer awal`
-                  }
-                  onPress={() => setDealerId(player.id)}
-                  style={styles.dealerBtn}>
-                  <MaterialIcons
-                    name={isDealer ? 'stars' : 'radio-button-unchecked'}
-                    size={18}
-                    color={isDealer ? Colors.gold : Colors.muted}
-                  />
-                </Pressable>
-              </View>
-            );
-          })}
+          {players.map((player, index) => (
+            <PlayerRow
+              key={player.id}
+              player={player}
+              index={index}
+              included={inclusion[player.id] !== false}
+              isDealer={activeDealer === player.id}
+              onToggle={toggleInclude}
+              onMakeDealer={makeDealer}
+            />
+          ))}
           <View style={styles.rules}>
             <View style={styles.rulesHead}>
               <View style={styles.rulesTitle}>
