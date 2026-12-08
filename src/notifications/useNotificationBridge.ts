@@ -36,6 +36,15 @@ export function useNotificationBridge(options: NotificationBridgeOptions): void 
 
   const handledRef = useRef<Set<string>>(new Set());
   const navigatingRef = useRef(false);
+  const navigateTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  // Task 03 — timer penahan navigasi dibersihkan saat bridge dilepas.
+  useEffect(
+    () => () => {
+      if (navigateTimerRef.current) clearTimeout(navigateTimerRef.current);
+    },
+    [],
+  );
 
   const handleResponse = useCallback(
     (response: Notifications.NotificationResponse | null) => {
@@ -45,6 +54,11 @@ export function useNotificationBridge(options: NotificationBridgeOptions): void 
       const id = response.notification.request.identifier;
       if (handledRef.current.has(id)) return;
       handledRef.current.add(id);
+      // Batasi memori: ID lama tidak akan muncul lagi sebagai tap baru.
+      if (handledRef.current.size > 50) {
+        const oldest = handledRef.current.values().next().value;
+        if (oldest !== undefined) handledRef.current.delete(oldest);
+      }
 
       const target = targetFromNotificationResponse(response);
       if (target) setPendingRoute(target);
@@ -109,8 +123,10 @@ export function useNotificationBridge(options: NotificationBridgeOptions): void 
       }
     } finally {
       // Beri router waktu memproses sebelum menerima target berikutnya.
-      setTimeout(() => {
+      if (navigateTimerRef.current) clearTimeout(navigateTimerRef.current);
+      navigateTimerRef.current = setTimeout(() => {
         navigatingRef.current = false;
+        navigateTimerRef.current = null;
       }, 500);
     }
   }, [

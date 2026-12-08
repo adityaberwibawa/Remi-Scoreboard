@@ -1,11 +1,12 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { StyleSheet, Text, TextInput, View } from 'react-native';
 import { AppButton } from '../../components/AppButton';
 import { AppHeader } from '../../components/AppHeader';
 import { ConfirmSheet } from '../../components/ConfirmSheet';
 import { Colors, Common, FontFamily, MIN_TOUCH, Radius } from '../../theme';
-import { MAX_ATTEMPTS, PIN_LENGTH, remainingLockoutMs } from '../../auth/pin';
+import { MAX_ATTEMPTS, PIN_LENGTH } from '../../auth/pin';
 import { useAuth } from '../../auth/useAuth';
+import { useLockoutCountdown } from '../../hooks/useLockoutCountdown';
 
 /** Waktu boot modul: dipakai sebagai nilai awal timer tanpa memanggil Date.now saat render. */
 const BOOT_NOW = Date.now();
@@ -20,16 +21,9 @@ export default function UnlockScreen() {
   const [pin, setPin] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const [now, setNow] = useState(BOOT_NOW);
   const [confirmReset, setConfirmReset] = useState(false);
 
-  useEffect(() => {
-    if (!lockUntil) return;
-    const t = setInterval(() => setNow(Date.now()), 500);
-    return () => clearInterval(t);
-  }, [lockUntil]);
-
-  const remaining = remainingLockoutMs(lockUntil, now);
+  const remaining = useLockoutCountdown(lockUntil, BOOT_NOW);
   const left = Math.max(0, MAX_ATTEMPTS - failedAttempts);
 
   const submit = async () => {

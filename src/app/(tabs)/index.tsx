@@ -9,6 +9,7 @@ import { EmptyState } from '../../components/EmptyState';
 import { SessionCard } from '../../components/SessionCard';
 import { TemplateSection } from '../../components/TemplateSection';
 import { useSessionTemplates } from '../../api/useSessionTemplates';
+import type { SessionTemplate } from '../../api/dto';
 import { Colors, Common, FontFamily, Radius } from '../../theme';
 import { useStore } from '../../store';
 
@@ -19,12 +20,30 @@ export default function HomeScreen() {
   const loadAll = useStore((s) => s.loadAll);
   const { templates, loading, refreshing, error, source, cachedAt, retry } = useSessionTemplates();
   const ongoing = sessions.find((s) => s.status === 'ongoing');
+  const ongoingId = ongoing?.id;
 
   useFocusEffect(
     useCallback(() => {
       loadAll().catch(() => undefined);
     }, [loadAll]),
   );
+
+  // Callback stabil: TemplateSection (memo) tidak ikut re-render saat store berubah.
+  const selectTemplate = useCallback((t: SessionTemplate) => {
+    router.push({
+      pathname: '/create',
+      params: {
+        title: t.title,
+        minPlayers: String(t.minPlayers),
+        targetEnabled: t.targetScoreEnabled ? '1' : '0',
+        targetScore: String(t.targetScore > 0 ? t.targetScore : 500),
+      },
+    });
+  }, []);
+
+  const openOngoing = useCallback(() => {
+    if (ongoingId) router.push(`/game/${ongoingId}`);
+  }, [ongoingId]);
 
   return (
     <View style={Common.screen}>
@@ -77,28 +96,18 @@ export default function HomeScreen() {
             source={source}
             cachedAt={cachedAt}
             onRetry={retry}
-            onSelect={(t) =>
-              router.push({
-                pathname: '/create',
-                params: {
-                  title: t.title,
-                  minPlayers: String(t.minPlayers),
-                  targetEnabled: t.targetScoreEnabled ? '1' : '0',
-                  targetScore: String(t.targetScore > 0 ? t.targetScore : 500),
-                },
-              })
-            }
+            onSelect={selectTemplate}
           />
           {ongoing ? (
             <View style={styles.saved}>
               <Text accessibilityRole="header" style={styles.sectionTitle}>
                 Game tersimpan
               </Text>
-              <SessionCard session={ongoing} onOpen={() => router.push(`/game/${ongoing.id}`)} />
+              <SessionCard session={ongoing} onOpen={openOngoing} />
               <Pressable
                 accessibilityRole="button"
                 accessibilityLabel="Lihat hasil detail sesi ini"
-                onPress={() => router.push(`/game/${ongoing.id}`)}
+                onPress={openOngoing}
                 style={styles.detailLink}>
                 <Text style={styles.detailLinkText}>Lihat Hasil Detail Sesi Ini</Text>
                 <MaterialIcons name="trending-flat" size={18} color={Colors.accent} />
