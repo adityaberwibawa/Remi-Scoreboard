@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useState } from 'react';
+import { memo, useCallback, useMemo, useState } from 'react';
 import { FlatList, StyleSheet, TextInput, View } from 'react-native';
 import { router, useFocusEffect } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -11,7 +11,7 @@ import { SessionCard } from '../../components/SessionCard';
 import { StatusBanner } from '../../components/StatusBanner';
 import { useRenderCount } from '../../perf/renderStats';
 import { Colors, Common, MIN_TOUCH, Radius } from '../../theme';
-import { playerName, useStore } from '../../store';
+import { useStore } from '../../store';
 import type { GameSession } from '../../types';
 
 type Filter = 'all' | 'ongoing' | 'completed';
@@ -52,6 +52,11 @@ export default function SavedScreen() {
     [sessions],
   );
 
+  const playerById = useMemo(() => {
+    const map = new Map(players.map((player) => [player.id, player] as const));
+    return map;
+  }, [players]);
+
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
     return sessions.filter((s) => {
@@ -59,10 +64,20 @@ export default function SavedScreen() {
       if (!q) return true;
       if (s.title.toLowerCase().includes(q)) return true;
       return s.participants.some((p) =>
-        playerName(players, p.playerId).toLowerCase().includes(q),
+        (playerById.get(p.playerId)?.name ?? '').toLowerCase().includes(q),
       );
     });
-  }, [sessions, filter, query, players]);
+  }, [sessions, filter, query, playerById]);
+
+  const openSession = useCallback((id: string) => router.push(`/game/${id}`), []);
+  const requestDelete = useCallback((session: GameSession) => setDeleting(session), []);
+  const keyExtractor = useCallback((session: GameSession) => session.id, []);
+  const renderItem = useCallback(
+    ({ item }: { item: GameSession }) => (
+      <SavedSessionRow session={item} onOpen={openSession} onDelete={requestDelete} />
+    ),
+    [openSession, requestDelete],
+  );
 
   return (
     <View style={Common.screen}>
@@ -106,7 +121,7 @@ export default function SavedScreen() {
       </View>
       <FlatList
         data={filtered}
-        keyExtractor={(s) => s.id}
+        keyExtractor={keyExtractor}
         contentContainerStyle={[styles.list, { paddingBottom: insets.bottom + 24 }]}
         ListEmptyComponent={
           <EmptyState
@@ -119,15 +134,7 @@ export default function SavedScreen() {
             }
           />
         }
-        renderItem={({ item }) => (
-          <View style={Common.content}>
-            <SessionCard
-              session={item}
-              onOpen={() => router.push(`/game/${item.id}`)}
-              onDelete={() => setDeleting(item)}
-            />
-          </View>
-        )}
+        renderItem={renderItem}
       />
       <ConfirmSheet
         visible={deleting !== null}
@@ -141,6 +148,29 @@ export default function SavedScreen() {
     </View>
   );
 }
+
+interface SavedSessionRowProps {
+  session: GameSession;
+  onOpen: (id: string) => void;
+  onDelete: (session: GameSession) => void;
+}
+
+const SavedSessionRow = memo(function SavedSessionRow({
+  session,
+  onOpen,
+  onDelete,
+}: SavedSessionRowProps) {
+  useRenderCount('SavedSessionRow');
+  return (
+    <View style={Common.content}>
+      <SessionCard
+        session={session}
+        onOpen={() => onOpen(session.id)}
+        onDelete={() => onDelete(session)}
+      />
+    </View>
+  );
+});
 
 const styles = StyleSheet.create({
   searchWrap: { paddingHorizontal: 16, paddingTop: 12, gap: 10 },

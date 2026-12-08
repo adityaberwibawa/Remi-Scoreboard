@@ -1,9 +1,10 @@
+import { memo, useMemo } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { MaterialIcons } from '@expo/vector-icons';
 import { useRenderCount } from '../perf/renderStats';
 import { Colors, FontFamily, Radius, Soft } from '../theme';
 import { formatDateId, ranking } from '../scoring';
-import { playerName, useStore } from '../store';
+import { useStore } from '../store';
 import type { GameSession } from '../types';
 import { RankBadge } from './RankBadge';
 
@@ -14,15 +15,20 @@ interface Props {
 }
 
 /** Kartu ringkasan sesi: judul, meta, badge pemenang, mini-leaderboard. */
-export function SessionCard({ session, onOpen, onDelete }: Props) {
+export const SessionCard = memo(function SessionCard({ session, onOpen, onDelete }: Props) {
   useRenderCount('SessionCard');
   const players = useStore((s) => s.players);
-  const ranks = ranking(session);
+  const playerById = useMemo(() => {
+    const map = new Map(players.map((player) => [player.id, player] as const));
+    return map;
+  }, [players]);
+  const ranks = useMemo(() => ranking(session), [session]);
+  const formattedDate = useMemo(() => formatDateId(session.createdAt), [session.createdAt]);
   const activeCount = session.participants.filter((p) => p.isActive).length;
   const winner = session.winnerPlayerId
-    ? players.find((p) => p.id === session.winnerPlayerId)
+    ? playerById.get(session.winnerPlayerId)
     : undefined;
-  const lead = ranks[0] ? players.find((p) => p.id === ranks[0].playerId) : undefined;
+  const lead = ranks[0] ? playerById.get(ranks[0].playerId) : undefined;
   const statusLabel =
     session.status === 'ongoing'
       ? `Sedang berjalan, ${session.rounds.length} ronde`
@@ -31,7 +37,7 @@ export function SessionCard({ session, onOpen, onDelete }: Props) {
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={`${session.title}. Remi ${activeCount} pemain. ${formatDateId(session.createdAt)}. ${statusLabel}. ${
+      accessibilityLabel={`${session.title}. Remi ${activeCount} pemain. ${formattedDate}. ${statusLabel}. ${
         winner ? `Pemenang ${winner.name}.` : lead ? `Pemimpin sementara ${lead.name}.` : ''
       }`}
       accessibilityHint="Ketuk untuk membuka sesi ini"
@@ -49,7 +55,7 @@ export function SessionCard({ session, onOpen, onDelete }: Props) {
           </View>
           <View style={styles.meta}>
             <MaterialIcons name="calendar-today" size={14} color={Colors.muted} />
-            <Text style={styles.metaText}>{formatDateId(session.createdAt)}</Text>
+            <Text style={styles.metaText}>{formattedDate}</Text>
             <Text style={styles.dot}>•</Text>
             <Text style={[styles.metaText, styles.metaAccent]}>{statusLabel}</Text>
           </View>
@@ -87,14 +93,14 @@ export function SessionCard({ session, onOpen, onDelete }: Props) {
           <View
             key={entry.playerId}
             accessible
-            accessibilityLabel={`${playerName(players, entry.playerId)}, peringkat ${
+            accessibilityLabel={`${playerById.get(entry.playerId)?.name ?? 'Pemain'}, peringkat ${
               entry.rank
             }, ${entry.total} poin`}
             style={styles.cell}>
             <View style={styles.cellLeft}>
               <RankBadge rank={entry.rank} size={28} />
               <Text style={styles.cellName} numberOfLines={1}>
-                {playerName(players, entry.playerId)}
+                {playerById.get(entry.playerId)?.name ?? 'Pemain'}
               </Text>
             </View>
             <Text style={[styles.cellScore, entry.rank === 1 && styles.cellScoreFirst]}>
@@ -105,7 +111,7 @@ export function SessionCard({ session, onOpen, onDelete }: Props) {
       </View>
     </Pressable>
   );
-}
+});
 
 const styles = StyleSheet.create({
   card: {
