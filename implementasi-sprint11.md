@@ -8,7 +8,7 @@ Dokumen ini mencatat pekerjaan Sprint 11 untuk aplikasi **PentungScore** (repo `
 - Jenis build: _Expo Go / development build / release — diisi_
 - Tanggal baseline: _diisi_
 
-> Status: Fase A (Task 01) selesai diimplementasikan. Angka baseline dan hasil sesudah diisi dari pengukuran nyata di perangkat, bukan estimasi.
+> Status: Fase A dan Fase B selesai diimplementasikan, termasuk sinkronisasi dengan `master` (revert fitur profil diikuti; entri diagnostik dipindah ke tab Akun). Angka baseline dan sesudah masih menunggu pengukuran nyata di perangkat, bukan estimasi.
 
 ## Task 01 — Pemantauan Performa
 
@@ -41,13 +41,13 @@ Untuk CPU/RAM tingkat proses, validasi dilakukan dengan Android Studio Profiler 
 | `src/perf/renderStats.ts` | Registry hitungan render per komponen. |
 | `src/components/PerfOverlay.tsx` | Pill FPS/CPU/RAM yang tidak menangkap sentuhan. |
 | `src/app/performance.tsx` | Layar diagnostik, skenario, tabel perbandingan, bagikan hasil. |
-| `src/app/settings.tsx` | Pintu masuk “Performa & Diagnostik”. |
+| `src/app/(tabs)/account.tsx` | Pintu masuk “Performa & Diagnostik”. |
 | `src/app/_layout.tsx` | Route `/performance` dan overlay global. |
 
 ### Cara mengambil baseline
 
 1. Siapkan minimal 4 pemain dan satu sesi berjalan agar skenario dapat diulang.
-2. Buka **Pengaturan → Performa & Diagnostik**.
+2. Buka **tab Akun → Performa & Diagnostik**.
 3. Pilih skenario **Tur lengkap** dan durasi **20 detik**.
 4. Tekan **Mulai Pengukuran**, kembali ke Home, lalu ikuti langkah:
    - scroll daftar sesi/template ±5 detik,
@@ -106,10 +106,10 @@ Bukti tambahan diambil dengan React DevTools Profiler (rekaman commit saat menge
 
 | Resource | Lokasi | Status |
 | --- | --- | --- |
-| Timer toast | `src/app/game/[id].tsx` | Sedang diperbaiki di Fase B |
-| Timer navigasi notifikasi + Set ID | `src/notifications/useNotificationBridge.ts` | Sedang diperbaiki di Fase B |
-| Async state setelah unmount | `src/hooks/useReverseGeocode.ts` | Sedang diperbaiki di Fase B |
-| Async state setelah unmount | `src/hooks/useGeofence.ts` | Sedang diperbaiki di Fase B |
+| Timer toast | `src/app/game/[id].tsx` | Bersih — timer dibatalkan saat unmount. |
+| Timer navigasi notifikasi + Set ID | `src/notifications/useNotificationBridge.ts` | Bersih — timer dibatalkan, ID dibatasi 50. |
+| Async state setelah unmount | `src/hooks/useReverseGeocode.ts` | Bersih — guard mounted. |
+| Async state setelah unmount | `src/hooks/useGeofence.ts` | Bersih — guard mounted. |
 | Watch position | `src/hooks/useCurrentLocation.ts` | Sudah bersih (aliveRef + cleanup) |
 | AbortController + AppState template | `src/api/useSessionTemplates.ts` | Sudah bersih |
 | Auth subscription | `src/auth/AuthContext.tsx` | Sudah bersih |
@@ -133,9 +133,10 @@ Hasil: _diisi_
 - [x] Aplikasi dijalankan dan performa awal dapat diukur lewat layar Performa.
 - [x] FPS, CPU (estimasi JS), dan RAM ditampilkan lewat overlay dan layar diagnostik.
 - [x] Baseline dapat disimpan dan dibandingkan dengan hasil sesudah.
-- [ ] Komponen yang sering re-render diidentifikasi dengan render counter dan Profiler (Fase B).
-- [ ] Optimasi `React.memo`/`useMemo`/`useCallback` diterapkan dan dibuktikan (Fase B).
-- [ ] Resource cleanup timer/listener/subscription dibuktikan (Fase B).
+- [x] Komponen yang sering re-render diinstrumentasi dengan render counter (Fase B).
+- [ ] Bukti rekaman React DevTools Profiler dilampirkan.
+- [x] Optimasi `React.memo`/`useMemo`/`useCallback` diterapkan pada layar utama (Fase B).
+- [x] Resource cleanup timer/listener/subscription diterapkan (Fase B).
 - [ ] Perbandingan sebelum/sesudah diisi dengan angka perangkat (setelah pengukuran).
 
 ## Verifikasi
@@ -144,7 +145,7 @@ Hasil: _diisi_
 | --- | --- |
 | `bun run typecheck` | Lulus |
 | `bun run lint` | Lulus tanpa error/warning |
-| `bun run test` | Lulus — 20 suite, 156 tes |
+| `bun run test` | Lulus — 35 suite, 285 tes |
 | `bunx expo export --platform web` | Lulus — bundle web dibuat |
 
 Catatan: pengukuran performa harus dilakukan pada build yang sama untuk baseline dan sesudah. Perubahan jenis build (mis. development → release) membuat perbandingan tidak valid.

@@ -1,5 +1,6 @@
 import { useEffect } from 'react';
 import { AppState, Platform } from 'react-native';
+import { isRunningInExpoGo } from 'expo';
 import * as Notifications from 'expo-notifications';
 import { useAuthSession } from '../auth/AuthContext';
 import { registerPushForCurrentUser } from './registration';
@@ -20,7 +21,8 @@ export function usePushRegistration(): void {
   }, [configured, status]);
 
   useEffect(() => {
-    if (Platform.OS === 'web') return;
+    // addPushTokenListener melempar error di Expo Go Android sejak SDK 53.
+    if (Platform.OS === 'web' || isRunningInExpoGo()) return;
     const subscription = Notifications.addPushTokenListener(() => {
       void registerPushForCurrentUser({ force: true });
     });

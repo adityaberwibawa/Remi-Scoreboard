@@ -6,15 +6,12 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AppHeader } from '../../components/AppHeader';
 import { DataErrorBanner } from '../../components/DataErrorBanner';
 import { EmptyState } from '../../components/EmptyState';
-import { PlayerAvatar } from '../../components/PlayerAvatar';
 import { SessionCard } from '../../components/SessionCard';
 import { TemplateSection } from '../../components/TemplateSection';
 import type { SessionTemplate } from '../../api/dto';
 import { useSessionTemplates } from '../../api/useSessionTemplates';
 import { useRenderCount } from '../../perf/renderStats';
-import { PROFILE_AVATAR, profileNameOrFallback } from '../../profile/model';
-import { useProfileStore } from '../../profile/store';
-import { Colors, Common, FontFamily, MIN_TOUCH, Radius } from '../../theme';
+import { Colors, Common, FontFamily, Radius } from '../../theme';
 import { useStore } from '../../store';
 
 export default function HomeScreen() {
@@ -22,7 +19,6 @@ export default function HomeScreen() {
   const players = useStore((s) => s.players);
   const sessions = useStore((s) => s.sessions);
   const loadAll = useStore((s) => s.loadAll);
-  const displayName = profileNameOrFallback(useProfileStore((s) => s.displayName));
   const { templates, loading, refreshing, error, source, cachedAt, retry } = useSessionTemplates();
   const ongoing = useMemo(() => sessions.find((s) => s.status === 'ongoing'), [sessions]);
   useRenderCount('HomeScreen');
@@ -51,40 +47,11 @@ export default function HomeScreen() {
 
   return (
     <View style={Common.screen}>
-      <AppHeader
-        title="PentungScore"
-        subtitle="Pencatat skor kartu"
-        right={
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="Buka Pengaturan"
-            onPress={() => router.push('/settings')}
-            hitSlop={8}
-            style={styles.iconBtn}>
-            <MaterialIcons name="settings" size={22} color={Colors.ink} />
-          </Pressable>
-        }
-      />
+      <AppHeader title="PentungScore" subtitle="Pencatat skor kartu" />
       <DataErrorBanner />
       <ScrollView
         contentContainerStyle={[styles.list, { paddingBottom: insets.bottom + 24 }]}>
         <View style={Common.content}>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={`Halo, ${displayName}. Buka Profil`}
-            onPress={() => router.push('/(tabs)/account')}
-            style={styles.profileCard}>
-            <PlayerAvatar
-              name={displayName}
-              avatar={PROFILE_AVATAR}
-              size={44}
-            />
-            <View style={styles.profileInfo}>
-              <Text style={styles.greeting}>Halo, {displayName}</Text>
-              <Text style={styles.profileHint}>Nama & preferensi tersimpan di perangkat</Text>
-            </View>
-            <MaterialIcons name="chevron-right" size={22} color={Colors.muted} />
-          </Pressable>
           <View style={styles.ctaGroup}>
             <Pressable
               accessibilityRole="button"
@@ -161,27 +128,6 @@ export default function HomeScreen() {
 
 const styles = StyleSheet.create({
   list: { paddingHorizontal: 16, paddingTop: 16, gap: 16 },
-  iconBtn: {
-    width: MIN_TOUCH,
-    height: MIN_TOUCH,
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderRadius: Radius.md,
-  },
-  profileCard: {
-    backgroundColor: Colors.card,
-    borderWidth: 1,
-    borderColor: Colors.border,
-    borderRadius: Radius.lg,
-    padding: 12,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-    minHeight: 64,
-  },
-  profileInfo: { flex: 1 },
-  greeting: { color: Colors.ink, fontFamily: FontFamily.bodySemi, fontSize: 15 },
-  profileHint: { color: Colors.muted, fontFamily: FontFamily.body, fontSize: 12, marginTop: 2 },
   ctaGroup: { gap: 12 },
   primaryCta: {
     backgroundColor: Colors.accent,
