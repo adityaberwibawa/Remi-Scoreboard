@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { memo, useCallback, useMemo, useState } from 'react';
 import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { MaterialIcons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -25,6 +25,47 @@ interface Props {
   saving?: boolean;
 }
 
+interface ScoreRowProps {
+  player: Player;
+  total: number;
+  value: string;
+  onChangeValue: (playerId: string, value: string) => void;
+}
+
+/** Satu baris pemain di-memo: mengetik di stepper tidak me-render ulang baris lain. */
+const ScoreRow = memo(function ScoreRow({
+  player,
+  total,
+  value,
+  onChangeValue,
+}: ScoreRowProps) {
+  const handleChange = useCallback(
+    (v: string) => onChangeValue(player.id, v),
+    [onChangeValue, player.id],
+  );
+  return (
+    <View style={styles.row}>
+      <View style={styles.identity}>
+        <PlayerAvatar name={player.name} avatar={player.avatar} size={40} />
+        <View style={styles.nameWrap}>
+          <Text style={styles.name} numberOfLines={1}>
+            {player.name}
+          </Text>
+          <Text style={styles.total}>Total: {total} pts</Text>
+        </View>
+      </View>
+      <View style={styles.stepper}>
+        <NumberStepper
+          label={player.name}
+          value={value}
+          onChange={handleChange}
+          hint="boleh negatif untuk pentung"
+        />
+      </View>
+    </View>
+  );
+});
+
 /**
  * Modal input skor: satu stepper per pemain. Nilai awal = skor tersimpan.
  * Komponen di-mount hanya saat dibuka agar nilai awal selalu sesuai ronde.
@@ -37,6 +78,10 @@ export function ScoreModal({ title, subtitle, players, saveLabel, onSave, onClos
     return seed;
   });
   const [error, setError] = useState<string | null>(null);
+
+  const setValue = useCallback((playerId: string, value: string) => {
+    setValues((prev) => ({ ...prev, [playerId]: value }));
+  }, []);
 
   const parsed = useMemo(() => {
     const out: Record<string, number> = {};
@@ -81,25 +126,13 @@ export function ScoreModal({ title, subtitle, players, saveLabel, onSave, onClos
             contentContainerStyle={styles.listContent}
             keyboardShouldPersistTaps="handled">
             {players.map(({ player, total }) => (
-              <View key={player.id} style={styles.row}>
-                <View style={styles.identity}>
-                  <PlayerAvatar name={player.name} avatar={player.avatar} size={40} />
-                  <View style={styles.nameWrap}>
-                    <Text style={styles.name} numberOfLines={1}>
-                      {player.name}
-                    </Text>
-                    <Text style={styles.total}>Total: {total} pts</Text>
-                  </View>
-                </View>
-                <View style={styles.stepper}>
-                  <NumberStepper
-                    label={player.name}
-                    value={values[player.id] ?? ''}
-                    onChange={(v) => setValues((prev) => ({ ...prev, [player.id]: v }))}
-                    hint="boleh negatif untuk pentung"
-                  />
-                </View>
-              </View>
+              <ScoreRow
+                key={player.id}
+                player={player}
+                total={total}
+                value={values[player.id] ?? ''}
+                onChangeValue={setValue}
+              />
             ))}
           </ScrollView>
           {error ? (

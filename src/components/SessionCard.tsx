@@ -1,3 +1,4 @@
+import { memo, useMemo } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { MaterialIcons } from '@expo/vector-icons';
 import { Colors, FontFamily, Radius, Soft } from '../theme';
@@ -13,9 +14,9 @@ interface Props {
 }
 
 /** Kartu ringkasan sesi: judul, meta, badge pemenang, mini-leaderboard. */
-export function SessionCard({ session, onOpen, onDelete }: Props) {
+export const SessionCard = memo(function SessionCard({ session, onOpen, onDelete }: Props) {
   const players = useStore((s) => s.players);
-  const ranks = ranking(session);
+  const ranks = useMemo(() => ranking(session), [session]);
   const activeCount = session.participants.filter((p) => p.isActive).length;
   const winner = session.winnerPlayerId
     ? players.find((p) => p.id === session.winnerPlayerId)
@@ -103,7 +104,7 @@ export function SessionCard({ session, onOpen, onDelete }: Props) {
       </View>
     </Pressable>
   );
-}
+});
 
 const styles = StyleSheet.create({
   card: {

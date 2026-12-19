@@ -1,4 +1,5 @@
 /** Task 03 — Section dinamis: tampilkan data API pada UI yang sudah ada (tanpa merombak). */
+import { memo } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
 import { MaterialIcons } from '@expo/vector-icons';
 import type { SessionTemplate } from '../api/dto';
@@ -26,7 +27,7 @@ function formatCachedAt(iso: string | null | undefined): string {
   return date.toLocaleString('id-ID', { dateStyle: 'medium', timeStyle: 'short' });
 }
 
-export function TemplateSection({
+export const TemplateSection = memo(function TemplateSection({
   templates,
   loading,
   refreshing,
@@ -142,7 +143,7 @@ export function TemplateSection({
       )}
     </View>
   );
-}
+});
 
 const styles = StyleSheet.create({
   wrap: { gap: 10 },

@@ -61,6 +61,21 @@ export default function SavedScreen() {
     });
   }, [sessions, filter, query, players]);
 
+  // Callback stabil agar FlatList tidak membuat ulang closure tiap render
+  // dan SessionCard (memo) tidak ikut re-render saat state layar berubah.
+  const renderItem = useCallback(
+    ({ item }: { item: GameSession }) => (
+      <View style={Common.content}>
+        <SessionCard
+          session={item}
+          onOpen={() => router.push(`/game/${item.id}`)}
+          onDelete={() => setDeleting(item)}
+        />
+      </View>
+    ),
+    [],
+  );
+
   return (
     <View style={Common.screen}>
       <AppHeader
@@ -104,6 +119,11 @@ export default function SavedScreen() {
       <FlatList
         data={filtered}
         keyExtractor={(s) => s.id}
+        renderItem={renderItem}
+        initialNumToRender={8}
+        maxToRenderPerBatch={8}
+        windowSize={7}
+        removeClippedSubviews
         contentContainerStyle={[styles.list, { paddingBottom: insets.bottom + 24 }]}
         ListEmptyComponent={
           <EmptyState
@@ -116,15 +136,6 @@ export default function SavedScreen() {
             }
           />
         }
-        renderItem={({ item }) => (
-          <View style={Common.content}>
-            <SessionCard
-              session={item}
-              onOpen={() => router.push(`/game/${item.id}`)}
-              onDelete={() => setDeleting(item)}
-            />
-          </View>
-        )}
       />
       <ConfirmSheet
         visible={deleting !== null}

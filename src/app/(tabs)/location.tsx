@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { memo, useCallback, useEffect, useMemo, useState } from 'react';
 import {
   ActivityIndicator,
   AppState,
@@ -79,6 +79,33 @@ function monitoringLabel(result: GeofenceMonitoringResult): string {
 function eventLabel(type: GeofenceEvent['type']): string {
   return type === 'enter' ? 'Masuk area' : 'Keluar area';
 }
+
+/** Baris riwayat di-memo: update lokasi tiap 10 detik tidak me-render ulang daftar. */
+const EventRow = memo(function EventRow({ event }: { event: GeofenceEvent }) {
+  const enter = event.type === 'enter';
+  return (
+    <View style={styles.eventRow}>
+      <View
+        style={[
+          styles.eventIcon,
+          { backgroundColor: enter ? Soft.accentSoft : Soft.goldSoft },
+        ]}>
+        <MaterialIcons
+          name={enter ? 'login' : 'logout'}
+          size={18}
+          color={enter ? Colors.accent : Colors.gold}
+        />
+      </View>
+      <View style={styles.flex}>
+        <Text style={styles.eventTitle}>{eventLabel(event.type)}</Text>
+        <Text style={styles.eventMeta}>
+          {formatEventTime(event.occurredAt)} • {formatCoordinate(event.latitude)},{' '}
+          {formatCoordinate(event.longitude)}
+        </Text>
+      </View>
+    </View>
+  );
+});
 
 export default function LocationScreen() {
   const insets = useSafeAreaInsets();
@@ -175,13 +202,15 @@ export default function LocationScreen() {
     await geofence.save(next);
   };
 
-  const resetDraft = () => {
+  const resetDraft = useCallback(() => {
     setNameOverride(null);
     setCenterOverride(null);
     setRadiusOverride(null);
     setRadiusInputOverride(null);
     setEnabledOverride(null);
-  };
+  }, []);
+
+  const selectCenter = useCallback((point: GeoPoint) => setCenterOverride(point), []);
 
   const askBackground = async () => {
     if (currentLocation.permission !== 'granted') {
@@ -293,7 +322,7 @@ export default function LocationScreen() {
                 current={currentPoint}
                 center={draftCenter}
                 radius={draftRadius}
-                onSelectCenter={(point) => setCenterOverride(point)}
+                onSelectCenter={selectCenter}
               />
               {Platform.OS !== 'web' ? (
                 <Text style={styles.mapHint}>Ketuk peta untuk memilih pusat area bermain.</Text>
@@ -651,31 +680,9 @@ export default function LocationScreen() {
               </Text>
             ) : (
               <View style={styles.eventList}>
-                {geofence.events.map((event) => {
-                  const enter = event.type === 'enter';
-                  return (
-                    <View key={event.id} style={styles.eventRow}>
-                      <View
-                        style={[
-                          styles.eventIcon,
-                          { backgroundColor: enter ? Soft.accentSoft : Soft.goldSoft },
-                        ]}>
-                        <MaterialIcons
-                          name={enter ? 'login' : 'logout'}
-                          size={18}
-                          color={enter ? Colors.accent : Colors.gold}
-                        />
-                      </View>
-                      <View style={styles.flex}>
-                        <Text style={styles.eventTitle}>{eventLabel(event.type)}</Text>
-                        <Text style={styles.eventMeta}>
-                          {formatEventTime(event.occurredAt)} • {formatCoordinate(event.latitude)},{' '}
-                          {formatCoordinate(event.longitude)}
-                        </Text>
-                      </View>
-                    </View>
-                  );
-                })}
+                {geofence.events.map((event) => (
+                  <EventRow key={event.id} event={event} />
+                ))}
               </View>
             )}
           </View>
