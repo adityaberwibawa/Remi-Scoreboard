@@ -9,14 +9,17 @@ import { EmptyState } from '../../components/EmptyState';
 import { SessionCard } from '../../components/SessionCard';
 import { TemplateSection } from '../../components/TemplateSection';
 import { useSessionTemplates } from '../../api/useSessionTemplates';
-import { Colors, Common, FontFamily, Radius } from '../../theme';
+import { Colors, Common, FontFamily, MIN_TOUCH, Radius, Soft } from '../../theme';
 import { useStore } from '../../store';
+import { useUserStore } from '../../userStore';
 
 export default function HomeScreen() {
   const insets = useSafeAreaInsets();
   const players = useStore((s) => s.players);
   const sessions = useStore((s) => s.sessions);
   const loadAll = useStore((s) => s.loadAll);
+  const displayName = useUserStore((s) => s.displayName);
+  const defaultTargetScore = useUserStore((s) => s.defaultTargetScore);
   const { templates, loading, refreshing, error, source, cachedAt, retry } = useSessionTemplates();
   const ongoing = sessions.find((s) => s.status === 'ongoing');
 
@@ -28,11 +31,36 @@ export default function HomeScreen() {
 
   return (
     <View style={Common.screen}>
-      <AppHeader title="PentungScore" subtitle="Pencatat skor kartu" />
+      <AppHeader
+        title="PentungScore"
+        subtitle="Pencatat skor kartu"
+        right={
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Buka Pengaturan"
+            accessibilityHint="Buka profil dan preferensi permainan"
+            onPress={() => router.push('/settings')}
+            hitSlop={8}
+            style={styles.gear}>
+            <MaterialIcons name="settings" size={22} color={Colors.ink} />
+          </Pressable>
+        }
+      />
       <DataErrorBanner />
       <ScrollView
         contentContainerStyle={[styles.list, { paddingBottom: insets.bottom + 24 }]}>
         <View style={Common.content}>
+          <View style={styles.greeting}>
+            <View style={styles.flex}>
+              <Text style={styles.greetingTitle}>Halo, {displayName} 👋</Text>
+              <Text style={styles.greetingSub}>
+                Target skor bawaan {defaultTargetScore} poin untuk permainan baru
+              </Text>
+            </View>
+            <View style={styles.greetingIcon}>
+              <MaterialIcons name="sports-score" size={24} color={Colors.accent} />
+            </View>
+          </View>
           <View style={styles.ctaGroup}>
             <Pressable
               accessibilityRole="button"
@@ -119,6 +147,34 @@ export default function HomeScreen() {
 
 const styles = StyleSheet.create({
   list: { paddingHorizontal: 16, paddingTop: 16, gap: 16 },
+  flex: { flex: 1 },
+  gear: {
+    width: MIN_TOUCH,
+    height: MIN_TOUCH,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: 12,
+  },
+  greeting: {
+    backgroundColor: Colors.card,
+    borderWidth: 1,
+    borderColor: Colors.border,
+    borderRadius: Radius.lg,
+    padding: 16,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+  },
+  greetingTitle: { color: Colors.ink, fontFamily: FontFamily.display, fontSize: 18 },
+  greetingSub: { color: Colors.muted, fontFamily: FontFamily.body, fontSize: 12, marginTop: 4 },
+  greetingIcon: {
+    width: 44,
+    height: 44,
+    borderRadius: 12,
+    backgroundColor: Soft.accentSoft,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   ctaGroup: { gap: 12 },
   primaryCta: {
     backgroundColor: Colors.accent,
