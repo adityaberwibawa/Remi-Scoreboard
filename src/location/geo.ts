@@ -88,7 +88,7 @@ export function geofenceSnapshot(point: GeoPoint, area: GeofenceArea): GeofenceS
 }
 
 export function formatDistance(meters: number): string {
-  if (!Number.isFinite(meters) || meters < 0) return '—';
+  if (!Number.isFinite(meters) || meters < 0) return '-';
   if (meters < 1000) return `${Math.round(meters)} m`;
   const km = meters / 1000;
   return `${km < 10 ? km.toFixed(1) : Math.round(km)} km`;

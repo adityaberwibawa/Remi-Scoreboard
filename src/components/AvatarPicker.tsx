@@ -1,7 +1,7 @@
 import { useState } from 'react';
-import { Image, Modal, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Image, Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { MaterialIcons } from '@expo/vector-icons';
-import { Colors, FontFamily, MIN_TOUCH, Radius, Soft } from '../theme';
+import { Colors, FontFamily, MIN_TOUCH, PressedStyle, Radius, Soft } from '../theme';
 import { initialsOf } from '../scoring';
 import type { Avatar, AvatarColorStyle } from '../types';
 import { AppButton } from './AppButton';
@@ -81,6 +81,9 @@ export function AvatarPicker({ playerName, initial, onApply, onClose }: Props) {
         <View
           accessibilityLabel={`Foto profil untuk ${playerName}`}
           style={styles.sheet}>
+          <ScrollView
+            contentContainerStyle={styles.sheetContent}
+            showsVerticalScrollIndicator={false}>
           <View style={styles.header}>
             <Text accessibilityRole="header" style={styles.title}>
               Foto Profil Pemain
@@ -89,7 +92,7 @@ export function AvatarPicker({ playerName, initial, onApply, onClose }: Props) {
               accessibilityRole="button"
               accessibilityLabel="Tutup pemilih avatar"
               onPress={onClose}
-              style={styles.close}>
+              style={({ pressed }) => [styles.close, pressed && PressedStyle]}>
               <MaterialIcons name="close" size={20} color={Colors.muted} />
             </Pressable>
           </View>
@@ -131,7 +134,11 @@ export function AvatarPicker({ playerName, initial, onApply, onClose }: Props) {
                 accessibilityState={{ selected: tab === t.value }}
                 accessibilityLabel={t.label}
                 onPress={() => setTab(t.value)}
-                style={[styles.tab, tab === t.value && styles.tabActive]}>
+                style={({ pressed }) => [
+                  styles.tab,
+                  tab === t.value && styles.tabActive,
+                  pressed && PressedStyle,
+                ]}>
                 <Text style={[styles.tabText, tab === t.value && styles.tabTextActive]}>
                   {t.label}
                 </Text>
@@ -139,7 +146,10 @@ export function AvatarPicker({ playerName, initial, onApply, onClose }: Props) {
             ))}
           </View>
           {tab === 'initials' ? (
-            <View style={styles.presets}>
+            <View
+              accessibilityRole="radiogroup"
+              accessibilityLabel="Warna avatar"
+              style={styles.presets}>
               {PRESETS.map((p) => {
                 const pt = TINT[p.style];
                 const active = colorStyle === p.style;
@@ -153,9 +163,13 @@ export function AvatarPicker({ playerName, initial, onApply, onClose }: Props) {
                       setColorStyle(p.style);
                       setPhotoUri(null);
                     }}
-                    style={[
+                    style={({ pressed }) => [
                       styles.preset,
-                      { backgroundColor: pt.bg, borderColor: active ? pt.fg : Colors.border },
+                      {
+                        backgroundColor: pt.bg,
+                        borderColor: active ? pt.fg : Colors.controlBorder,
+                      },
+                      pressed && PressedStyle,
                     ]}>
                     <Text style={[styles.presetText, { color: pt.fg }]}>
                       {initialsOf(playerName)}
@@ -203,6 +217,7 @@ export function AvatarPicker({ playerName, initial, onApply, onClose }: Props) {
               />
             </View>
           </View>
+          </ScrollView>
         </View>
       </View>
     </Modal>
@@ -221,10 +236,10 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: Colors.border,
     borderRadius: Radius.lg,
-    padding: 16,
-    gap: 10,
     maxHeight: '88%',
+    overflow: 'hidden',
   },
+  sheetContent: { padding: 16, gap: 10 },
   header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   title: { color: Colors.ink, fontFamily: FontFamily.display, fontSize: 17 },
   close: {

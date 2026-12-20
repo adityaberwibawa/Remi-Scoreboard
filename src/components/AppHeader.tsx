@@ -2,7 +2,7 @@ import { router } from 'expo-router';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { MaterialIcons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Colors, FontFamily, MIN_TOUCH } from '../theme';
+import { Colors, FontFamily, MIN_TOUCH, PressedStyle } from '../theme';
 
 interface Props {
   title: string;
@@ -24,7 +24,7 @@ export function AppHeader({ title, subtitle, showBack, backLabel = 'Kembali', ri
             accessibilityLabel={backLabel}
             onPress={() => router.back()}
             hitSlop={8}
-            style={styles.back}>
+            style={({ pressed }) => [styles.back, pressed && PressedStyle]}>
             <MaterialIcons name="arrow-back" size={24} color={Colors.ink} />
           </Pressable>
         ) : null}

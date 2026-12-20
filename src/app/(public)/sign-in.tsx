@@ -15,7 +15,7 @@ import { AppHeader } from '../../components/AppHeader';
 import { StatusBanner } from '../../components/StatusBanner';
 import { useAuthSession } from '../../auth/AuthContext';
 import { useNetworkStatus } from '../../hooks/useNetworkStatus';
-import { Colors, Common, FontFamily, MIN_TOUCH, Radius } from '../../theme';
+import { Colors, Common, FontFamily, MIN_TOUCH, PressedStyle, Radius } from '../../theme';
 
 type Mode = 'login' | 'register';
 
@@ -142,7 +142,11 @@ export default function SignInScreen() {
                     setError(null);
                     setNotice(null);
                   }}
-                  style={[styles.modeBtn, mode === item.value && styles.modeBtnActive]}>
+                  style={({ pressed }) => [
+                    styles.modeBtn,
+                    mode === item.value && styles.modeBtnActive,
+                    pressed && PressedStyle,
+                  ]}>
                   <Text style={[styles.modeText, mode === item.value && styles.modeTextActive]}>
                     {item.label}
                   </Text>
@@ -243,7 +247,7 @@ export default function SignInScreen() {
 
 const styles = StyleSheet.create({
   flex: { flex: 1 },
-  scroll: { paddingTop: 12, paddingHorizontal: 16, paddingBottom: 24 },
+  scroll: { paddingTop: 12, paddingHorizontal: 16, paddingBottom: 24, gap: 12 },
   body: { padding: 16 },
   card: {
     backgroundColor: Colors.card,
@@ -280,7 +284,7 @@ const styles = StyleSheet.create({
     minHeight: MIN_TOUCH,
     backgroundColor: Colors.raised,
     borderWidth: 1,
-    borderColor: Colors.border,
+    borderColor: Colors.controlBorder,
     borderRadius: Radius.md,
     color: Colors.ink,
     fontFamily: FontFamily.body,

@@ -1,5 +1,5 @@
 import { Pressable, StyleSheet, Text, View } from 'react-native';
-import { Colors, FontFamily, MIN_TOUCH, Radius } from '../theme';
+import { Colors, FontFamily, MIN_TOUCH, PressedStyle, Radius } from '../theme';
 
 export interface FilterOption<T extends string> {
   value: T;
@@ -30,7 +30,11 @@ export function FilterTabs<T extends string>({ label, options, value, onChange }
             accessibilityLabel={`${opt.label}, ${opt.count} sesi`}
             accessibilityState={{ selected }}
             onPress={() => onChange(opt.value)}
-            style={[styles.tab, selected && styles.tabActive]}>
+            style={({ pressed }) => [
+              styles.tab,
+              selected && styles.tabActive,
+              pressed && PressedStyle,
+            ]}>
             <Text style={[styles.tabText, selected && styles.tabTextActive]}>
               {opt.label}
             </Text>
@@ -57,7 +61,7 @@ const styles = StyleSheet.create({
     borderRadius: Radius.full,
     backgroundColor: Colors.card,
     borderWidth: 1,
-    borderColor: Colors.border,
+    borderColor: Colors.controlBorder,
   },
   tabActive: { backgroundColor: Colors.accent, borderColor: Colors.accent },
   tabText: { color: Colors.muted, fontFamily: FontFamily.bodySemi, fontSize: 14 },

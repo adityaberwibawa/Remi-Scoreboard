@@ -1,6 +1,6 @@
-import { Modal, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { MaterialIcons } from '@expo/vector-icons';
-import { Colors, FontFamily, MIN_TOUCH, Radius, Soft } from '../theme';
+import { Colors, FontFamily, MIN_TOUCH, PressedStyle, Radius, Soft } from '../theme';
 import { useStore } from '../store';
 import type { RankEntry } from '../types';
 import { PlayerAvatar } from './PlayerAvatar';
@@ -28,6 +28,9 @@ export function RankingModal({ visible, ranking, roundCount, onClose }: Props) {
         <View
           accessibilityLabel={`Klasemen sementara hingga ronde ${roundCount}`}
           style={styles.sheet}>
+          <ScrollView
+            contentContainerStyle={styles.sheetContent}
+            showsVerticalScrollIndicator={false}>
           <View style={styles.header}>
             <View style={styles.headerIcon}>
               <MaterialIcons name="emoji-events" size={22} color={Colors.gold} />
@@ -42,7 +45,7 @@ export function RankingModal({ visible, ranking, roundCount, onClose }: Props) {
               accessibilityRole="button"
               accessibilityLabel="Tutup klasemen"
               onPress={onClose}
-              style={styles.close}>
+              style={({ pressed }) => [styles.close, pressed && PressedStyle]}>
               <MaterialIcons name="close" size={20} color={Colors.muted} />
             </Pressable>
           </View>
@@ -73,6 +76,7 @@ export function RankingModal({ visible, ranking, roundCount, onClose }: Props) {
               </View>
             );
           })}
+          </ScrollView>
         </View>
       </View>
     </Modal>
@@ -91,10 +95,10 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: Colors.border,
     borderRadius: Radius.lg,
-    padding: 16,
-    gap: 8,
     maxHeight: '80%',
+    overflow: 'hidden',
   },
+  sheetContent: { padding: 16, gap: 8 },
   header: { flexDirection: 'row', alignItems: 'center', gap: 12, marginBottom: 8 },
   headerIcon: {
     width: MIN_TOUCH,

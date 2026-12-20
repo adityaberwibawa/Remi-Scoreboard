@@ -36,6 +36,7 @@ import {
   Common,
   FontFamily,
   MIN_TOUCH,
+  PressedStyle,
   Radius,
   Soft,
 } from '../../theme';
@@ -339,9 +340,17 @@ export default function LocationScreen() {
                 <Pressable
                   accessibilityRole="button"
                   accessibilityLabel="Perbarui lokasi saat ini"
+                  accessibilityState={{
+                    disabled: currentLocation.refreshing || currentLocation.loading,
+                  }}
                   disabled={currentLocation.refreshing || currentLocation.loading}
                   onPress={() => void currentLocation.refresh()}
-                  style={styles.refreshButton}>
+                  style={({ pressed }) => [
+                    styles.refreshButton,
+                    (currentLocation.refreshing || currentLocation.loading) &&
+                      styles.controlDisabled,
+                    pressed && PressedStyle,
+                  ]}>
                   {currentLocation.refreshing ? (
                     <ActivityIndicator size="small" color={Colors.accent} />
                   ) : (
@@ -442,20 +451,27 @@ export default function LocationScreen() {
 
             <View style={styles.field}>
               <Text style={styles.fieldLabel}>Radius area</Text>
-              <View style={styles.presetRow}>
+              <View
+                accessibilityRole="radiogroup"
+                accessibilityLabel="Preset radius area"
+                style={styles.presetRow}>
                 {GEOFENCE_RADIUS_PRESETS.map((preset) => {
                   const selected = draftRadius === preset;
                   return (
                     <Pressable
                       key={preset}
-                      accessibilityRole="button"
+                      accessibilityRole="radio"
                       accessibilityLabel={`Radius ${radiusLabel(preset)}`}
                       accessibilityState={{ selected }}
                       onPress={() => {
                         setRadiusOverride(preset);
                         setRadiusInputOverride(String(preset));
                       }}
-                      style={[styles.preset, selected && styles.presetActive]}>
+                      style={({ pressed }) => [
+                        styles.preset,
+                        selected && styles.presetActive,
+                        pressed && PressedStyle,
+                      ]}>
                       <Text style={[styles.presetText, selected && styles.presetTextActive]}>
                         {radiusLabel(preset)}
                       </Text>
@@ -498,7 +514,7 @@ export default function LocationScreen() {
                 accessibilityLabel="Aktifkan geofence area bermain"
                 value={draftEnabled}
                 onValueChange={setEnabledOverride}
-                trackColor={{ false: Colors.border, true: Soft.accentSoft }}
+                trackColor={{ false: Colors.controlBorder, true: Soft.accentSoft }}
                 thumbColor={draftEnabled ? Colors.accent : Colors.muted}
               />
             </View>
@@ -623,7 +639,10 @@ export default function LocationScreen() {
                           void geofence.requestNotifications();
                         }
                       }}
-                      style={styles.notificationAction}>
+                      style={({ pressed }) => [
+                        styles.notificationAction,
+                        pressed && PressedStyle,
+                      ]}>
                       <Text style={styles.notificationActionText}>
                         {geofence.notificationPermission === 'denied'
                           ? 'Pengaturan'
@@ -661,9 +680,16 @@ export default function LocationScreen() {
               <Pressable
                 accessibilityRole="button"
                 accessibilityLabel="Bersihkan riwayat geofence"
+                accessibilityState={{
+                  disabled: geofence.events.length === 0 || geofence.saving,
+                }}
                 disabled={geofence.events.length === 0 || geofence.saving}
                 onPress={() => setConfirm('clear')}
-                style={styles.clearButton}>
+                style={({ pressed }) => [
+                  styles.clearButton,
+                  (geofence.events.length === 0 || geofence.saving) && styles.controlDisabled,
+                  pressed && PressedStyle,
+                ]}>
                 <Text
                   style={[
                     styles.clearText,
@@ -719,8 +745,8 @@ export default function LocationScreen() {
 }
 
 const styles = StyleSheet.create({
-  scroll: { paddingTop: 12, paddingHorizontal: 16 },
-  banner: { marginBottom: 12 },
+  scroll: { paddingTop: 12, paddingHorizontal: 16, gap: 12 },
+  banner: {},
   card: {
     backgroundColor: Colors.card,
     borderWidth: 1,
@@ -728,7 +754,6 @@ const styles = StyleSheet.create({
     borderRadius: Radius.lg,
     padding: 16,
     gap: 12,
-    marginBottom: 12,
   },
   iconBox: {
     width: 52,
@@ -750,7 +775,6 @@ const styles = StyleSheet.create({
     fontFamily: FontFamily.body,
     fontSize: 12,
     marginTop: -4,
-    marginBottom: 12,
     paddingHorizontal: 4,
   },
   refreshButton: {
@@ -776,7 +800,7 @@ const styles = StyleSheet.create({
     minHeight: MIN_TOUCH,
     backgroundColor: Colors.raised,
     borderWidth: 1,
-    borderColor: Colors.border,
+    borderColor: Colors.controlBorder,
     borderRadius: Radius.md,
     color: Colors.ink,
     fontFamily: FontFamily.body,
@@ -790,7 +814,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
     borderRadius: Radius.md,
     borderWidth: 1,
-    borderColor: Colors.border,
+    borderColor: Colors.controlBorder,
     backgroundColor: Colors.raised,
     alignItems: 'center',
     justifyContent: 'center',
@@ -828,6 +852,7 @@ const styles = StyleSheet.create({
   },
   clearText: { color: Colors.danger, fontFamily: FontFamily.bodySemi, fontSize: 13 },
   clearTextDisabled: { color: Colors.muted },
+  controlDisabled: { opacity: 0.5 },
   eventList: { gap: 12 },
   eventRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 10 },
   eventIcon: {

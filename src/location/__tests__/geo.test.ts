@@ -95,9 +95,9 @@ describe('formatDistance', () => {
     expect(formatDistance(15000)).toBe('15 km');
   });
 
-  it('memakai tanda pisah untuk nilai tidak valid', () => {
-    expect(formatDistance(Number.NaN)).toBe('—');
-    expect(formatDistance(-1)).toBe('—');
+  it('memakai tanda hubung untuk nilai tidak valid', () => {
+    expect(formatDistance(Number.NaN)).toBe('-');
+    expect(formatDistance(-1)).toBe('-');
   });
 });
 

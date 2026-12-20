@@ -82,7 +82,7 @@ export default function SetupScreen() {
                 accessibilityLabel="Aktifkan biometrik"
                 value={wantBio}
                 onValueChange={setWantBio}
-                trackColor={{ false: Colors.raised, true: Colors.accent }}
+                trackColor={{ false: Colors.controlBorder, true: Colors.accent }}
                 thumbColor={wantBio ? Colors.onAccent : Colors.muted}
               />
             </View>
@@ -117,7 +117,7 @@ const styles = StyleSheet.create({
     minHeight: MIN_TOUCH,
     backgroundColor: Colors.raised,
     borderWidth: 1,
-    borderColor: Colors.border,
+    borderColor: Colors.controlBorder,
     borderRadius: Radius.md,
     color: Colors.ink,
     fontFamily: FontFamily.display,

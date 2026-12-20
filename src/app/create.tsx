@@ -16,7 +16,7 @@ import { AppHeader } from '../components/AppHeader';
 import { DataErrorBanner } from '../components/DataErrorBanner';
 import { PlayerAvatar } from '../components/PlayerAvatar';
 import { StatusBanner } from '../components/StatusBanner';
-import { Colors, Common, FontFamily, MIN_TOUCH, Radius, Soft } from '../theme';
+import { Colors, Common, FontFamily, MIN_TOUCH, PressedStyle, Radius, Soft } from '../theme';
 import {
   MAX_NAME_LENGTH,
   MAX_PLAYERS,
@@ -53,19 +53,14 @@ const PlayerRow = memo(function PlayerRow({
   const handleDealer = useCallback(() => onMakeDealer(player.id), [onMakeDealer, player.id]);
   const on = included;
   return (
-    <View
-      accessible
-      accessibilityLabel={`${player.name}, kursi ${index + 1}${
-        on ? ', ikut main' : ', tidak ikut'
-      }${isDealer ? ', dealer awal' : ''}`}
-      style={[styles.playerCard, !on && styles.playerOff]}>
+    <View style={[styles.playerCard, !on && styles.playerOff]}>
       <Pressable
         accessibilityRole="checkbox"
         accessibilityState={{ checked: on }}
         accessibilityLabel={`Sertakan ${player.name} di permainan`}
         onPress={handleToggle}
-        style={[styles.check, on && styles.checkOn]}>
-        {on ? <MaterialIcons name="check" size={18} color={Colors.onAccent} /> : null}
+        style={({ pressed }) => [styles.check, on && styles.checkOn, pressed && PressedStyle]}>
+        {on ? <MaterialIcons name="check" size={22} color={Colors.onAccent} /> : null}
       </Pressable>
       <PlayerAvatar name={player.name} avatar={player.avatar} size={40} />
       <View style={styles.playerInfo}>
@@ -81,7 +76,7 @@ const PlayerRow = memo(function PlayerRow({
           isDealer ? `${player.name} dealer awal` : `Jadikan ${player.name} dealer awal`
         }
         onPress={handleDealer}
-        style={styles.dealerBtn}>
+        style={({ pressed }) => [styles.dealerBtn, pressed && PressedStyle]}>
         <MaterialIcons
           name={isDealer ? 'stars' : 'radio-button-unchecked'}
           size={18}
@@ -225,7 +220,7 @@ export default function CreateScreen() {
             />
             {templateTitle ? (
               <Text style={styles.templateNote}>
-                Aturan dari template “{templateTitle}” — masih bisa diubah sebelum mulai.
+                Aturan dari template “{templateTitle}”: masih bisa diubah sebelum mulai.
               </Text>
             ) : null}
           </View>
@@ -291,13 +286,16 @@ export default function CreateScreen() {
                 accessibilityLabel="Aktifkan batas poin akhir game"
                 value={targetEnabled}
                 onValueChange={setTargetEnabled}
-                trackColor={{ false: Colors.raised, true: Colors.accent }}
+                trackColor={{ false: Colors.controlBorder, true: Colors.accent }}
                 thumbColor={targetEnabled ? Colors.onAccent : Colors.muted}
               />
             </View>
             {targetEnabled ? (
               <View>
-                <View style={styles.presets}>
+                <View
+                  accessibilityRole="radiogroup"
+                  accessibilityLabel="Preset target skor"
+                  style={styles.presets}>
                   {TARGET_PRESETS.map((preset) => {
                     const active = targetNum === preset;
                     return (
@@ -307,7 +305,11 @@ export default function CreateScreen() {
                         accessibilityState={{ selected: active }}
                         accessibilityLabel={`Target ${preset} poin`}
                         onPress={() => setTarget(String(preset))}
-                        style={[styles.preset, active && styles.presetActive]}>
+                        style={({ pressed }) => [
+                          styles.preset,
+                          active && styles.presetActive,
+                          pressed && PressedStyle,
+                        ]}>
                         <Text style={[styles.presetText, active && styles.presetTextActive]}>
                           {preset}
                         </Text>
@@ -322,7 +324,7 @@ export default function CreateScreen() {
                     onPress={() =>
                       setTarget(String(Math.max(MIN_TARGET, (targetNum || 0) - TARGET_STEP)))
                     }
-                    style={styles.targetStep}>
+                    style={({ pressed }) => [styles.targetStep, pressed && PressedStyle]}>
                     <MaterialIcons name="remove" size={20} color={Colors.ink} />
                   </Pressable>
                   <TextInput
@@ -340,7 +342,7 @@ export default function CreateScreen() {
                     onPress={() =>
                       setTarget(String(Math.min(MAX_TARGET, (targetNum || 0) + TARGET_STEP)))
                     }
-                    style={styles.targetStep}>
+                    style={({ pressed }) => [styles.targetStep, pressed && PressedStyle]}>
                     <MaterialIcons name="add" size={20} color={Colors.ink} />
                   </Pressable>
                 </View>
@@ -398,9 +400,15 @@ const styles = StyleSheet.create({
     marginTop: 2,
   },
   heroInput: {
+    minHeight: MIN_TOUCH,
+    backgroundColor: Colors.raised,
+    borderWidth: 1,
+    borderColor: Colors.controlBorder,
+    borderRadius: Radius.md,
     color: Colors.ink,
     fontFamily: FontFamily.display,
     fontSize: 20,
+    paddingHorizontal: 12,
     paddingVertical: 4,
   },
   sectionHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
@@ -418,7 +426,7 @@ const styles = StyleSheet.create({
     minHeight: MIN_TOUCH,
     backgroundColor: Colors.raised,
     borderWidth: 1,
-    borderColor: Colors.border,
+    borderColor: Colors.controlBorder,
     borderRadius: Radius.md,
     color: Colors.ink,
     fontFamily: FontFamily.body,
@@ -439,12 +447,12 @@ const styles = StyleSheet.create({
   },
   playerOff: { opacity: 0.5 },
   check: {
-    width: 30,
-    height: 30,
-    borderRadius: 8,
+    width: MIN_TOUCH,
+    height: MIN_TOUCH,
+    borderRadius: 10,
     backgroundColor: Colors.raised,
     borderWidth: 1,
-    borderColor: Colors.border,
+    borderColor: Colors.controlBorder,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -482,7 +490,7 @@ const styles = StyleSheet.create({
     borderRadius: Radius.md,
     backgroundColor: Colors.raised,
     borderWidth: 1,
-    borderColor: Colors.border,
+    borderColor: Colors.controlBorder,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -495,6 +503,8 @@ const styles = StyleSheet.create({
     height: MIN_TOUCH,
     borderRadius: Radius.md,
     backgroundColor: Colors.raised,
+    borderWidth: 1,
+    borderColor: Colors.controlBorder,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -503,7 +513,7 @@ const styles = StyleSheet.create({
     minHeight: MIN_TOUCH,
     backgroundColor: Colors.raised,
     borderWidth: 1,
-    borderColor: Colors.border,
+    borderColor: Colors.controlBorder,
     borderRadius: Radius.md,
     color: Colors.ink,
     fontFamily: FontFamily.display,

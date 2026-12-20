@@ -13,7 +13,7 @@ export function NetworkBanner() {
     <View pointerEvents="none" style={[styles.wrap, { bottom: insets.bottom + 68 }]}>
       <View accessibilityRole="alert" style={styles.pill}>
         <MaterialIcons name="wifi-off" size={14} color={Colors.gold} />
-        <Text style={styles.text}>Mode offline — data lokal tetap tersedia</Text>
+        <Text style={styles.text}>Mode offline: data lokal tetap tersedia</Text>
       </View>
     </View>
   );

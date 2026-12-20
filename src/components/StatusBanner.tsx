@@ -1,7 +1,7 @@
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import type { StyleProp, ViewStyle } from 'react-native';
 import { MaterialIcons } from '@expo/vector-icons';
-import { Colors, FontFamily, MIN_TOUCH, Radius, Soft } from '../theme';
+import { Colors, FontFamily, MIN_TOUCH, PressedStyle, Radius, Soft } from '../theme';
 
 export type StatusTone = 'error' | 'success' | 'info' | 'offline';
 
@@ -39,7 +39,7 @@ export function StatusBanner({ tone, text, actionLabel, onAction, style }: Props
           accessibilityLabel={actionLabel}
           onPress={onAction}
           hitSlop={8}
-          style={styles.action}>
+          style={({ pressed }) => [styles.action, pressed && PressedStyle]}>
           <Text style={[styles.actionText, { color: toneStyle.color }]}>{actionLabel}</Text>
         </Pressable>
       ) : null}

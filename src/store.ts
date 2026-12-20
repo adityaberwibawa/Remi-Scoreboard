@@ -333,7 +333,7 @@ export function selectSession(sessions: GameSession[], id: string | undefined) {
   return sessions.find((s) => s.id === id);
 }
 
-/** Nama pemain berdasarkan id (fallback '—'). */
+/** Nama pemain berdasarkan id (fallback '-'). */
 export function playerName(players: Player[], id: string): string {
-  return players.find((p) => p.id === id)?.name ?? '—';
+  return players.find((p) => p.id === id)?.name ?? '-';
 }
