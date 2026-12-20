@@ -1,11 +1,42 @@
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import { AppButton } from '../components/AppButton';
 import { RankBadge } from '../components/RankBadge';
+import { SessionCard } from '../components/SessionCard';
 import { StatusBanner } from '../components/StatusBanner';
+import type { GameSession, Player } from '../types';
 
 jest.mock('@expo/vector-icons', () => ({
   MaterialIcons: () => null,
 }));
+
+jest.mock('../store', () => ({
+  useStore: (selector: (state: { players: Player[] }) => unknown) =>
+    selector({ players: [
+      { id: 'p1', name: 'Eko' },
+      { id: 'p2', name: 'Dika' },
+      { id: 'p3', name: 'Cak' },
+      { id: 'p4', name: 'Kolong' },
+    ] as Player[] }),
+  playerName: (players: Player[], id: string) => players.find((p) => p.id === id)?.name ?? '-',
+}));
+
+function makeSession(rounds: GameSession['rounds']): GameSession {
+  return {
+    id: 's1',
+    title: 'Game #1',
+    createdAt: '2026-12-19T00:00:00.000Z',
+    status: 'ongoing',
+    rules: { targetScoreEnabled: false, targetScore: 0 },
+    participants: [
+      { playerId: 'p1', isActive: true, seatOrder: 1, isDealer: false },
+      { playerId: 'p2', isActive: true, seatOrder: 2, isDealer: false },
+      { playerId: 'p3', isActive: true, seatOrder: 3, isDealer: false },
+      { playerId: 'p4', isActive: true, seatOrder: 4, isDealer: false },
+    ],
+    rounds,
+    winnerPlayerId: undefined,
+  };
+}
 
 describe('AppButton', () => {
   it('render label sebagai tombol dengan hint alasan saat disabled', async () => {
@@ -49,5 +80,12 @@ describe('RankBadge', () => {
   it('mengumumkan peringkat lain apa adanya', async () => {
     await render(<RankBadge rank={3} />);
     expect(screen.getByLabelText('Peringkat 3')).toBeTruthy();
+  });
+});
+
+describe('SessionCard', () => {
+  it('tidak menampilkan pemimpin saat belum ada skor', async () => {
+    await render(<SessionCard session={makeSession([])} onOpen={() => undefined} />);
+    expect(screen.queryByText('Eko memimpin (0)')).toBeNull();
   });
 });

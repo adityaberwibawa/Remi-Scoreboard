@@ -63,7 +63,7 @@ export const SessionCard = memo(function SessionCard({ session, onOpen, onDelete
             <MaterialIcons name="emoji-events" size={16} color={Colors.gold} />
             <Text style={styles.winnerText}>{winner.name} Menang</Text>
           </View>
-        ) : session.status === 'ongoing' && lead ? (
+        ) : session.status === 'ongoing' && ranks[0]?.total > 0 && lead ? (
           <View accessible accessibilityLabel={`Pemimpin sementara ${lead.name}`} style={styles.live}>
             <View style={styles.liveDot} />
             <Text style={styles.liveText}>
