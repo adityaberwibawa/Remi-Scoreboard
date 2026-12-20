@@ -1,11 +1,9 @@
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
+  LayoutChangeEvent,
   Modal,
-  NativeScrollEvent,
-  NativeSyntheticEvent,
   Pressable,
   ScrollView,
-  ScrollViewInstance,
   StyleSheet,
   Text,
   View,
@@ -22,18 +20,16 @@ import { EmptyState } from '../../components/EmptyState';
 import { PlayerAvatar } from '../../components/PlayerAvatar';
 import { RankingModal } from '../../components/RankingModal';
 import { ScoreModal, type ScoreModalPlayer } from '../../components/ScoreModal';
-import { Colors, Common, FontFamily, MAX_CONTENT_WIDTH, MIN_TOUCH, Radius, Soft } from '../../theme';
+import { Colors, Common, FontFamily, MIN_TOUCH, PressedStyle, Radius, Soft } from '../../theme';
 import { ranking, totals } from '../../scoring';
 import { useStore } from '../../store';
 import type { Participant, Player, Round } from '../../types';
 
-const ROW_H = 48;
-const HEAD_H = 80;
-const MAX_VISIBLE_ROWS = 7;
-const LABEL_W = 48;
-const TABLE_MARGIN = 24;
-const MIN_COL_W = 84;
-const MAX_COL_W = 140;
+const ROW_H = 52;
+const HEAD_H = 96;
+const LABEL_W = 44;
+const MIN_COL_W = 44;
+const COMPACT_COL_W = 68;
 
 interface EditTarget {
   roundNumber: number | null;
@@ -46,6 +42,7 @@ interface HeadCellsProps {
   sessionTotals: Record<string, number>;
   rankOf: Record<string, number>;
   colWidth: number;
+  onLayout: (event: LayoutChangeEvent) => void;
 }
 
 const HeadCells = memo(function HeadCells({
@@ -54,9 +51,11 @@ const HeadCells = memo(function HeadCells({
   sessionTotals,
   rankOf,
   colWidth,
+  onLayout,
 }: HeadCellsProps) {
+  const compact = colWidth < COMPACT_COL_W;
   return (
-    <View style={styles.headCols}>
+    <View style={styles.headCols} onLayout={onLayout}>
       {activeParts.map((part) => {
         const player = playerById.get(part.playerId);
         if (!player) return null;
@@ -68,13 +67,21 @@ const HeadCells = memo(function HeadCells({
             key={part.playerId}
             accessible
             accessibilityLabel={`${player.name}, total ${total} poin, peringkat ${rank}`}
-            style={[styles.headCell, { width: colWidth }]}>
+            style={[styles.headCell, { width: colWidth }, compact && styles.headCellCompact]}>
             <View style={styles.headAvatarWrap}>
-              <PlayerAvatar name={player.name} avatar={player.avatar} size={24} />
+              <PlayerAvatar
+                name={player.name}
+                avatar={player.avatar}
+                size={compact ? 24 : 32}
+              />
               <View
                 accessibilityElementsHidden
                 importantForAccessibility="no-hide-descendants"
-                style={[styles.headRank, isLead ? styles.headRankFirst : styles.headRankRest]}>
+                style={[
+                  styles.headRank,
+                  compact && styles.headRankCompact,
+                  isLead ? styles.headRankFirst : styles.headRankRest,
+                ]}>
                 <Text
                   style={[
                     styles.headRankText,
@@ -84,12 +91,19 @@ const HeadCells = memo(function HeadCells({
                 </Text>
               </View>
             </View>
-            <Text style={styles.headName} numberOfLines={1} ellipsizeMode="tail">
+            <Text
+              style={[styles.headName, compact && styles.headNameCompact]}
+              numberOfLines={1}
+              ellipsizeMode="tail">
               {player.name}
             </Text>
-            <View style={[styles.headPill, isLead && styles.headPillFirst]}>
-              <Text style={[styles.headTotal, isLead && styles.headTotalFirst]}>{total}</Text>
-              <Text style={[styles.headPts, isLead && styles.headPtsFirst]}>pts</Text>
+            <View style={styles.headPoints}>
+              <Text
+                numberOfLines={1}
+                style={[styles.headTotal, compact && styles.headTotalCompact]}>
+                {total}
+              </Text>
+              {compact ? null : <Text style={styles.headPts}>pts</Text>}
             </View>
           </View>
         );
@@ -110,10 +124,11 @@ const RoundLabels = memo(function RoundLabels({ rounds, lastRound }: RoundLabels
         const isLatest = round.roundNumber === lastRound;
         return (
           <View key={round.roundNumber} style={styles.labelCell}>
-            {isLatest ? <View style={styles.labelDot} /> : null}
-            <Text style={[styles.labelText, isLatest && styles.labelTextLatest]}>
-              R{round.roundNumber}
-            </Text>
+            <View style={[styles.labelPill, isLatest && styles.labelPillLatest]}>
+              <Text style={[styles.labelText, isLatest && styles.labelTextLatest]}>
+                {round.roundNumber}
+              </Text>
+            </View>
           </View>
         );
       })}
@@ -127,7 +142,6 @@ interface GridRowProps {
   playerById: Map<string, Player>;
   colWidth: number;
   ongoing: boolean;
-  isLatest: boolean;
   onEditCell: (roundNumber: number, playerId: string) => void;
 }
 
@@ -137,23 +151,19 @@ const GridRow = memo(function GridRow({
   playerById,
   colWidth,
   ongoing,
-  isLatest,
   onEditCell,
 }: GridRowProps) {
   const best = Math.max(...activeParts.map((p) => round.scores[p.playerId] ?? 0));
+  const compact = colWidth < COMPACT_COL_W;
   return (
     <View
-      style={[
-        styles.gridRow,
-        round.roundNumber % 2 === 0 && styles.gridRowZebra,
-        isLatest && styles.gridRowLatest,
-      ]}>
+      style={[styles.gridRow, round.roundNumber % 2 === 0 && styles.gridRowZebra]}>
       {activeParts.map((part) => {
         const value = round.scores[part.playerId] ?? 0;
-        const isBest = value === best && activeParts.length > 1;
+        const isBest = value === best && best > 0 && activeParts.length > 1;
         const negative = value < 0;
         const isZero = value === 0;
-        const name = playerById.get(part.playerId)?.name ?? '—';
+        const name = playerById.get(part.playerId)?.name ?? '-';
         return (
           <Pressable
             key={part.playerId}
@@ -163,30 +173,27 @@ const GridRow = memo(function GridRow({
             }${!negative && isBest ? ', tertinggi ronde ini' : ''}${
               ongoing ? '. Ketuk untuk ubah.' : ''
             }`}
+            accessibilityState={{ disabled: !ongoing }}
             disabled={!ongoing}
             onPress={() => onEditCell(round.roundNumber, part.playerId)}
             style={({ pressed }) => [
               styles.cell,
               { width: colWidth },
+              compact && styles.cellCompact,
               pressed && ongoing && styles.cellPressed,
               !ongoing && styles.cellDisabled,
             ]}>
-            <View
+            <Text
+              numberOfLines={1}
               style={[
-                styles.pill,
-                !negative && isBest && styles.pillBest,
-                negative && styles.pillMinus,
+                styles.cellText,
+                compact && styles.cellTextCompact,
+                !negative && isBest && styles.cellBest,
+                negative && styles.cellMinus,
+                isZero && !isBest && styles.cellZero,
               ]}>
-              <Text
-                style={[
-                  styles.cellText,
-                  !negative && isBest && styles.cellBest,
-                  negative && styles.cellMinus,
-                  isZero && !isBest && styles.cellZero,
-                ]}>
-                {value > 0 ? `+${value}` : `${value}`}
-              </Text>
-            </View>
+              {value > 0 ? `+${value}` : `${value}`}
+            </Text>
           </Pressable>
         );
       })}
@@ -209,7 +216,7 @@ const MenuRow = memo(function MenuRow({ icon, label, hint, danger, onPress }: Me
       accessibilityLabel={label}
       accessibilityHint={hint}
       onPress={onPress}
-      style={styles.menuRow}>
+      style={({ pressed }) => [styles.menuRow, pressed && PressedStyle]}>
       <MaterialIcons
         name={icon}
         size={22}
@@ -240,8 +247,8 @@ export default function GameScreen() {
   const [toast, setToast] = useState<{ text: string; tone: 'success' | 'error' } | null>(null);
   const [savingRound, setSavingRound] = useState(false);
   const [undoing, setUndoing] = useState(false);
+  const [headH, setHeadH] = useState(HEAD_H);
   const toastTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const labelScroll = useRef<ScrollViewInstance>(null);
   const { width: windowWidth } = useWindowDimensions();
 
   useFocusEffect(
@@ -271,8 +278,6 @@ export default function GameScreen() {
     return map;
   }, [ranks]);
   const playerById = useMemo(() => new Map(players.map((p) => [p.id, p])), [players]);
-  const lead = ranks[0];
-  const leadPlayer = lead ? playerById.get(lead.playerId) : undefined;
   const ongoing = session?.status === 'ongoing';
 
   const announce = useCallback((message: string, tone: 'success' | 'error' = 'success') => {
@@ -281,8 +286,9 @@ export default function GameScreen() {
     toastTimer.current = setTimeout(() => setToast(null), 3000);
   }, []);
 
-  const syncLabels = useCallback((e: NativeSyntheticEvent<NativeScrollEvent>) => {
-    labelScroll.current?.scrollTo({ y: e.nativeEvent.contentOffset.y, animated: false });
+  const handleHeadLayout = useCallback((e: LayoutChangeEvent) => {
+    const h = Math.ceil(e.nativeEvent.layout.height);
+    setHeadH((prev) => (prev === h ? prev : h));
   }, []);
 
   const openNewRound = useCallback(() => setEditTarget({ roundNumber: null }), []);
@@ -404,21 +410,12 @@ export default function GameScreen() {
     );
   }
 
-  const nameOf = (playerId: string) => playerById.get(playerId)?.name ?? '—';
-  const contentWidth = Math.min(windowWidth, MAX_CONTENT_WIDTH);
-  const available = Math.max(0, contentWidth - LABEL_W - TABLE_MARGIN);
+  const nameOf = (playerId: string) => playerById.get(playerId)?.name ?? '-';
+  const paneWidth = Math.max(0, windowWidth - LABEL_W);
   const isWide = windowWidth >= 720;
   const minCol = isWide ? 104 : MIN_COL_W;
-  const maxCol = isWide ? 180 : MAX_COL_W;
-  const evenCol = available / Math.max(1, activeParts.length);
-  const colWidth = Math.floor(Math.min(maxCol, Math.max(minCol, evenCol)));
-  const totalGridWidth = activeParts.length * colWidth;
+  const colWidth = Math.max(minCol, paneWidth / Math.max(1, activeParts.length));
   const lastRound = session.rounds.reduce((m, r) => Math.max(m, r.roundNumber), 0);
-
-  const visibleRows = Math.min(Math.max(session.rounds.length, 1), MAX_VISIBLE_ROWS);
-  const bodyMaxHeight = visibleRows * ROW_H;
-  const gridH = session.rounds.length === 0 ? 150 : bodyMaxHeight;
-  const tableMaxHeight = HEAD_H + gridH + 2;
 
   const editRoundLabel =
     editTarget?.roundNumber != null
@@ -437,20 +434,6 @@ export default function GameScreen() {
             : `Selesai • ${session.rounds.length} ronde`
         }
         showBack
-        right={
-          leadPlayer ? (
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel={`Pemimpin ${leadPlayer.name}, ${lead.total} poin. Buka klasemen.`}
-              onPress={openRanking}
-              style={({ pressed }) => [styles.leader, pressed && styles.leaderPressed]}>
-              <MaterialIcons name="emoji-events" size={18} color={Colors.gold} />
-              <Text style={styles.leaderText} numberOfLines={1} ellipsizeMode="tail">
-                {leadPlayer.name} ({lead?.total ?? 0})
-              </Text>
-            </Pressable>
-          ) : undefined
-        }
       />
       <DataErrorBanner />
       {session.status === 'completed' && session.winnerPlayerId ? (
@@ -464,85 +447,54 @@ export default function GameScreen() {
           </Text>
         </View>
       ) : null}
-      <View style={styles.gridHint}>
-        <View style={styles.gridHintLeft}>
-          <MaterialIcons name="touch-app" size={15} color={Colors.accent} />
-          <Text style={styles.gridHintText}>
-            {ongoing ? 'Ketuk sel ronde untuk edit skor' : 'Mode lihat saja — sesi sudah selesai'}
-          </Text>
-        </View>
-        <View style={styles.gridHintPill}>
-          <Text style={styles.gridHintPillText}>{activeParts.length} Pemain</Text>
-        </View>
-      </View>
-      <View style={[styles.table, { maxHeight: tableMaxHeight }]}>
-        <View style={styles.mainRow}>
-          <View style={styles.leftCol}>
-            <View style={styles.corner}>
-              <Text style={styles.cornerTop}>Rnd</Text>
-              <Text style={styles.cornerText}>№</Text>
-            </View>
-            <ScrollView
-              ref={labelScroll}
-              scrollEnabled={false}
-              showsVerticalScrollIndicator={false}
-              style={{ width: LABEL_W, maxHeight: gridH }}>
-              <RoundLabels rounds={session.rounds} lastRound={lastRound} />
-            </ScrollView>
+      <View style={[styles.table, session.rounds.length === 0 && styles.tableEmpty]}>
+        <View style={styles.headRow}>
+          <View style={[styles.corner, { height: headH }]}>
+            <Text style={styles.cornerText}>#</Text>
           </View>
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.rightPane}>
-            <View style={{ width: totalGridWidth }}>
-              <HeadCells
-                activeParts={activeParts}
-                playerById={playerById}
-                sessionTotals={sessionTotals}
-                rankOf={rankOf}
-                colWidth={colWidth}
-              />
-              <ScrollView
-                onScroll={syncLabels}
-                scrollEventThrottle={16}
-                showsVerticalScrollIndicator={false}
-                style={{ width: totalGridWidth, maxHeight: gridH }}>
-                {session.rounds.length === 0 ? (
-                  <View style={styles.emptyGrid}>
-                    <MaterialIcons name="touch-app" size={24} color={Colors.muted} />
-                    <Text style={styles.emptyGridTitle}>Belum ada ronde</Text>
-                    <Text style={styles.emptyGridText}>
-                      {ongoing
-                        ? 'Ketuk tombol + di bawah untuk input skor ronde 1.'
-                        : 'Sesi ini belum memiliki skor.'}
-                    </Text>
-                  </View>
-                ) : (
-                  session.rounds.map((round) => (
-                    <GridRow
-                      key={round.roundNumber}
-                      round={round}
-                      activeParts={activeParts}
-                      playerById={playerById}
-                      colWidth={colWidth}
-                      ongoing={ongoing}
-                      isLatest={round.roundNumber === lastRound}
-                      onEditCell={openEditCell}
-                    />
-                  ))
-                )}
-              </ScrollView>
+          <View style={styles.rightPane}>
+            <HeadCells
+              activeParts={activeParts}
+              playerById={playerById}
+              sessionTotals={sessionTotals}
+              rankOf={rankOf}
+              colWidth={colWidth}
+              onLayout={handleHeadLayout}
+            />
+          </View>
+        </View>
+        {session.rounds.length === 0 ? (
+          <View style={styles.emptyGrid}>
+            <MaterialIcons name="touch-app" size={24} color={Colors.muted} />
+            <Text style={styles.emptyGridTitle}>Belum ada ronde</Text>
+            <Text style={styles.emptyGridText}>
+              {ongoing
+                ? 'Ketuk tombol + di bawah untuk input skor ronde 1.'
+                : 'Sesi ini belum memiliki skor.'}
+            </Text>
+          </View>
+        ) : (
+          <ScrollView style={styles.bodyScroll} showsVerticalScrollIndicator={false}>
+            <View style={styles.bodyRow}>
+              <View style={styles.leftCol}>
+                <RoundLabels rounds={session.rounds} lastRound={lastRound} />
+              </View>
+              <View style={styles.rightPane}>
+                {session.rounds.map((round) => (
+                  <GridRow
+                    key={round.roundNumber}
+                    round={round}
+                    activeParts={activeParts}
+                    playerById={playerById}
+                    colWidth={colWidth}
+                    ongoing={ongoing}
+                    onEditCell={openEditCell}
+                  />
+                ))}
+              </View>
             </View>
           </ScrollView>
-        </View>
-      </View>
-      <View style={styles.legend}>
-        <View style={styles.legendItem}>
-          <View style={[styles.dot, { backgroundColor: Colors.gold }]} />
-          <Text style={styles.legendText}>Tertinggi ronde</Text>
-        </View>
-        <View style={styles.legendItem}>
-          <View style={[styles.dot, { backgroundColor: Colors.danger }]} />
-          <Text style={styles.legendText}>Pentung / Minus</Text>
-        </View>
-        <Text style={styles.legendText}>{session.rounds.length} Ronde</Text>
+        )}
       </View>
       {toast ? (
         <View accessibilityLiveRegion="polite" style={styles.toastWrap}>
@@ -561,7 +513,7 @@ export default function GameScreen() {
           accessibilityRole="button"
           accessibilityLabel="Buka klasemen sementara"
           onPress={openRanking}
-          style={styles.barBtn}>
+          style={({ pressed }) => [styles.barBtn, pressed && PressedStyle]}>
           <MaterialIcons name="leaderboard" size={22} color={Colors.gold} />
           <Text style={styles.barLabel}>Klasemen</Text>
         </Pressable>
@@ -571,7 +523,7 @@ export default function GameScreen() {
             accessibilityLabel="Tambah ronde baru"
             accessibilityHint="Buka form input skor ronde berikutnya"
             onPress={openNewRound}
-            style={styles.fab}>
+            style={({ pressed }) => [styles.fab, pressed && PressedStyle]}>
             <MaterialIcons name="add" size={26} color={Colors.onAccent} />
           </Pressable>
         ) : (
@@ -581,7 +533,7 @@ export default function GameScreen() {
           accessibilityRole="button"
           accessibilityLabel="Buka menu permainan"
           onPress={openMenu}
-          style={styles.barBtn}>
+          style={({ pressed }) => [styles.barBtn, pressed && PressedStyle]}>
           <MaterialIcons name="menu" size={22} color={Colors.ink} />
           <Text style={styles.barLabel}>Menu</Text>
         </Pressable>
@@ -725,21 +677,6 @@ export default function GameScreen() {
 }
 
 const styles = StyleSheet.create({
-  leader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    backgroundColor: Colors.raised,
-    borderWidth: 1,
-    borderColor: Colors.gold,
-    borderRadius: Radius.md,
-    paddingHorizontal: 10,
-    minHeight: MIN_TOUCH,
-    maxWidth: '38%',
-    flexShrink: 1,
-  },
-  leaderPressed: { opacity: 0.7 },
-  leaderText: { color: Colors.gold, fontFamily: FontFamily.bodySemi, fontSize: 12, flexShrink: 1 },
   winnerBanner: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -753,37 +690,18 @@ const styles = StyleSheet.create({
     padding: 12,
   },
   winnerBannerText: { color: Colors.gold, fontFamily: FontFamily.bodySemi, fontSize: 14, flex: 1 },
-  gridHint: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    gap: 8,
-    paddingHorizontal: 16,
-    paddingVertical: 8,
-  },
-  gridHintText: { color: Colors.muted, fontFamily: FontFamily.body, fontSize: 12, flexShrink: 1 },
-  gridHintLeft: { flexDirection: 'row', alignItems: 'center', gap: 6, flexShrink: 1 },
-  gridHintPill: {
-    backgroundColor: Soft.accentSoft,
-    borderWidth: 1,
-    borderColor: Colors.accent,
-    borderRadius: Radius.sm,
-    paddingHorizontal: 8,
-    paddingVertical: 2,
-  },
-  gridHintPillText: { color: Colors.accent, fontFamily: FontFamily.bodyBold, fontSize: 11 },
   table: {
-    marginHorizontal: 12,
+    flex: 1,
     backgroundColor: Colors.card,
-    borderWidth: 1,
+    borderTopWidth: 1,
+    borderBottomWidth: 1,
     borderColor: Colors.border,
-    borderRadius: Radius.lg,
     overflow: 'hidden',
-    flexGrow: 0,
-    flexShrink: 1,
-    minHeight: 180,
   },
-  mainRow: { flexDirection: 'row' },
+  tableEmpty: { minHeight: 180 },
+  headRow: { flexDirection: 'row' },
+  bodyScroll: { flex: 1 },
+  bodyRow: { flexDirection: 'row' },
   leftCol: { width: LABEL_W },
   rightPane: { flex: 1 },
   corner: {
@@ -792,12 +710,12 @@ const styles = StyleSheet.create({
     backgroundColor: Colors.base,
     alignItems: 'center',
     justifyContent: 'center',
-    paddingVertical: 10,
     borderRightWidth: 1,
     borderRightColor: Colors.border,
+    borderBottomWidth: 1,
+    borderBottomColor: Colors.border,
   },
-  cornerText: { color: Colors.ink, fontFamily: FontFamily.display, fontSize: 12 },
-  cornerTop: { color: Colors.muted, fontFamily: FontFamily.bodyBold, fontSize: 9 },
+  cornerText: { color: Colors.ink, fontFamily: FontFamily.bodyBold, fontSize: 13 },
   headCols: {
     flexDirection: 'row',
     backgroundColor: Colors.base,
@@ -807,102 +725,99 @@ const styles = StyleSheet.create({
   headCell: {
     alignItems: 'center',
     justifyContent: 'center',
-    paddingVertical: 6,
+    paddingVertical: 8,
     paddingHorizontal: 4,
-    borderLeftWidth: 1,
-    borderLeftColor: Colors.border,
     gap: 4,
     minHeight: HEAD_H,
   },
+  headCellCompact: { paddingHorizontal: 2 },
   headAvatarWrap: { position: 'relative', alignItems: 'center', justifyContent: 'center' },
   headRank: {
     position: 'absolute',
     top: -5,
-    right: -12,
+    right: -10,
     borderRadius: Radius.full,
     paddingHorizontal: 4,
     paddingVertical: 1,
   },
+  headRankCompact: { right: -8 },
   headRankFirst: { backgroundColor: Colors.gold },
   headRankRest: { backgroundColor: Colors.rank },
-  headRankText: { fontFamily: FontFamily.bodyBold, fontSize: 8 },
+  headRankText: { fontFamily: FontFamily.bodyBold, fontSize: 11 },
   headRankTextFirst: { color: Colors.coal },
   headRankTextRest: { color: Colors.ink },
   headName: {
     color: Colors.ink,
     fontFamily: FontFamily.bodySemi,
-    fontSize: 12,
+    fontSize: 13,
     flexShrink: 1,
     maxWidth: '100%',
   },
-  headPill: {
-    alignSelf: 'stretch',
+  headNameCompact: { fontSize: 11 },
+  headPoints: {
     flexDirection: 'row',
     alignItems: 'baseline',
     justifyContent: 'center',
-    gap: 2,
-    backgroundColor: Colors.raised,
-    borderWidth: 1,
-    borderColor: Colors.border,
-    borderRadius: Radius.sm,
-    paddingVertical: 2,
-    paddingHorizontal: 4,
+    gap: 3,
+    maxWidth: '100%',
   },
-  headPillFirst: { backgroundColor: Soft.goldSoft, borderColor: Colors.gold },
-  headTotal: { color: Colors.ink, fontFamily: FontFamily.display, fontSize: 13 },
-  headTotalFirst: { color: Colors.gold },
-  headPts: { color: Colors.muted, fontFamily: FontFamily.body, fontSize: 8 },
-  headPtsFirst: { color: Colors.gold },
+  headTotal: {
+    color: Colors.ink,
+    fontFamily: FontFamily.display,
+    fontSize: 15,
+    flexShrink: 1,
+  },
+  headTotalCompact: { fontSize: 13 },
+  headPts: { color: Colors.muted, fontFamily: FontFamily.body, fontSize: 11 },
   labelCell: {
     width: LABEL_W,
     height: ROW_H,
-    flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 3,
     backgroundColor: Colors.card,
     borderRightWidth: 1,
     borderRightColor: Colors.border,
     borderBottomWidth: 1,
     borderBottomColor: Colors.border,
   },
-  labelText: { color: Colors.muted, fontFamily: FontFamily.bodyBold, fontSize: 12 },
+  labelPill: {
+    width: 28,
+    height: 28,
+    borderRadius: Radius.full,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: Colors.raised,
+  },
+  labelPillLatest: {
+    backgroundColor: Soft.goldSoft,
+    borderWidth: 1,
+    borderColor: Colors.gold,
+  },
+  labelText: { color: Colors.ink, fontFamily: FontFamily.bodyBold, fontSize: 13 },
   labelTextLatest: { color: Colors.gold },
-  labelDot: { width: 6, height: 6, borderRadius: 3, backgroundColor: Colors.gold },
   gridRow: { flexDirection: 'row' },
-  gridRowZebra: { backgroundColor: 'rgba(255, 255, 255, 0.025)' },
-  gridRowLatest: { backgroundColor: Soft.goldSoft },
+  gridRowZebra: { backgroundColor: 'rgba(255, 255, 255, 0.04)' },
   cell: {
     height: ROW_H,
-    alignItems: 'stretch',
+    alignItems: 'center',
     justifyContent: 'center',
     borderLeftWidth: 1,
     borderLeftColor: Colors.border,
     borderBottomWidth: 1,
     borderBottomColor: Colors.border,
-    paddingHorizontal: 4,
-    paddingVertical: 4,
-  },
-  pill: {
-    flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: Colors.raised,
-    borderWidth: 1,
-    borderColor: 'transparent',
-    borderRadius: Radius.sm,
     paddingHorizontal: 2,
   },
-  pillBest: { backgroundColor: Soft.goldSoft, borderColor: Colors.gold },
-  pillMinus: { backgroundColor: Soft.dangerSoft, borderColor: Colors.danger },
+  cellCompact: { paddingHorizontal: 1 },
   cellPressed: { opacity: 0.6 },
   cellDisabled: { opacity: 0.85 },
-  cellText: { color: Colors.ink, fontFamily: FontFamily.display, fontSize: 13 },
+  cellText: { color: Colors.ink, fontFamily: FontFamily.display, fontSize: 15 },
+  cellTextCompact: { fontSize: 13 },
   cellBest: { color: Colors.gold },
   cellMinus: { color: Colors.danger },
   cellZero: { color: Colors.muted },
   emptyGrid: {
     flex: 1,
+    minHeight: 180,
     alignItems: 'center',
     justifyContent: 'center',
     gap: 6,
@@ -916,18 +831,6 @@ const styles = StyleSheet.create({
     fontSize: 13,
     textAlign: 'center',
   },
-  legend: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    flexWrap: 'wrap',
-    gap: 8,
-    justifyContent: 'space-between',
-    paddingHorizontal: 18,
-    paddingVertical: 8,
-  },
-  legendItem: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-  dot: { width: 10, height: 10, borderRadius: 5 },
-  legendText: { color: Colors.muted, fontFamily: FontFamily.body, fontSize: 12 },
   toastWrap: {
     flexDirection: 'row',
     alignItems: 'center',
