@@ -2,7 +2,7 @@ import { memo, useCallback, useMemo, useState } from 'react';
 import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { MaterialIcons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Colors, FontFamily, MIN_TOUCH, Radius } from '../theme';
+import { Colors, FontFamily, MIN_TOUCH, PressedStyle, Radius } from '../theme';
 import type { Player } from '../types';
 import { AppButton } from './AppButton';
 import { NumberStepper } from './NumberStepper';
@@ -81,6 +81,7 @@ export function ScoreModal({ title, subtitle, players, saveLabel, onSave, onClos
 
   const setValue = useCallback((playerId: string, value: string) => {
     setValues((prev) => ({ ...prev, [playerId]: value }));
+    setError(null);
   }, []);
 
   const parsed = useMemo(() => {
@@ -117,7 +118,7 @@ export function ScoreModal({ title, subtitle, players, saveLabel, onSave, onClos
               accessibilityRole="button"
               accessibilityLabel="Tutup input skor"
               onPress={onClose}
-              style={styles.close}>
+              style={({ pressed }) => [styles.close, pressed && PressedStyle]}>
               <MaterialIcons name="close" size={20} color={Colors.muted} />
             </Pressable>
           </View>
