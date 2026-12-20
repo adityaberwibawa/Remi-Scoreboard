@@ -8,11 +8,11 @@ alter table public.session_templates
 update public.session_templates
    set min_players = 4,
        target_score_enabled = false,
-       target_score = 1000
+       target_score = 0
  where name = 'Remi Santai';
 
 update public.session_templates
    set min_players = 2,
-       target_score_enabled = false,
+       target_score_enabled = true,
        target_score = 500
  where name = 'Remi Compe';
