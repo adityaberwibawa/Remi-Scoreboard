@@ -304,7 +304,7 @@ export default function LocationScreen() {
                   <Text style={styles.mutedText}>
                     {permissionNeedsSettings
                       ? 'Izin lokasi ditolak permanen. Buka pengaturan aplikasi atau situs untuk mengizinkan lokasi.'
-                      : 'PentungScore memakai lokasi untuk menampilkan posisi, memberi alamat, dan mengecek area bermain.'}
+                      : 'RemiScore memakai lokasi untuk menampilkan posisi, memberi alamat, dan mengecek area bermain.'}
                   </Text>
                   <AppButton
                     label={permissionActionLabel}

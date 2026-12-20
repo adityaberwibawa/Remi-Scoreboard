@@ -1,4 +1,4 @@
-/** Model data PentungScore (mirroring PRD §5). */
+/** Model data RemiScore (mirroring PRD §5). */
 
 export type Suit = '♠' | '♥' | '♦' | '♣';
 export const SUITS: Suit[] = ['♠', '♥', '♦', '♣'];

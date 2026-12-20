@@ -131,7 +131,7 @@ export default function SettingsScreen() {
     setNotice(null);
     try {
       const result = await sendTestPushNotification({
-        title: 'Tes PentungScore',
+        title: 'Tes RemiScore',
         body: 'Notifikasi uji berhasil dikirim dari backend.',
         data: { url: '/(tabs)/saved' },
       });

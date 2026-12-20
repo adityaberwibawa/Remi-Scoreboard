@@ -50,7 +50,7 @@ export default function HomeScreen() {
   return (
     <View style={Common.screen}>
       <AppHeader
-        title="PentungScore"
+        title="RemiScore"
         subtitle="Pencatat skor kartu"
         right={
           <Pressable

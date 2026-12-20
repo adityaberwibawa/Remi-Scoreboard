@@ -52,7 +52,7 @@ export function AvatarPicker({ playerName, initial, onApply, onClose }: Props) {
     setBusy(false);
     if (res.denied) {
       setNotice(
-        'Izin ditolak. Buka Pengaturan > PentungScore untuk mengizinkan akses ' +
+        'Izin ditolak. Buka Pengaturan > RemiScore untuk mengizinkan akses ' +
           (source === 'camera' ? 'kamera.' : 'galeri.'),
       );
       return;

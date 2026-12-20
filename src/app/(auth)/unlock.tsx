@@ -55,7 +55,7 @@ export default function UnlockScreen() {
 
   return (
     <View style={Common.screen}>
-      <AppHeader title="Terkunci" subtitle="Masukkan PIN untuk membuka PentungScore" />
+      <AppHeader title="Terkunci" subtitle="Masukkan PIN untuk membuka RemiScore" />
       <View style={[Common.content, styles.body]}>
         <View style={styles.card}>
           <TextInput
