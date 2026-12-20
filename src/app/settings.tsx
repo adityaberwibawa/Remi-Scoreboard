@@ -1,26 +1,163 @@
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { useState } from 'react';
+import {
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
+} from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { MaterialIcons } from '@expo/vector-icons';
 import { AppHeader } from '../components/AppHeader';
-import { Colors, Common, FontFamily, MIN_TOUCH, Radius, Soft } from '../theme';
+import { AppButton } from '../components/AppButton';
+import { StatusBanner } from '../components/StatusBanner';
+import { Colors, Common, FontFamily, MIN_TOUCH, PressedStyle, Radius, Soft } from '../theme';
 import { TARGET_PRESETS } from '../scoring';
-import { useUserStore } from '../userStore';
+import { MAX_DISPLAY_NAME_LENGTH, useUserStore } from '../userStore';
+import { useAuthSession } from '../auth/AuthContext';
+import { useNetworkStatus } from '../hooks/useNetworkStatus';
+import {
+  registerPushForCurrentUser,
+  sendTestPushNotification,
+} from '../notifications/registration';
+import { useNotificationStore, type PushStatus } from '../notifications/store';
+
+type BusyAction = 'push' | 'testPush' | null;
+
+function formatDate(iso: string | null): string {
+  if (!iso) return '';
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return '';
+  return date.toLocaleString('id-ID', { dateStyle: 'medium', timeStyle: 'short' });
+}
+
+function pushUnsupportedHint(reason: string): string {
+  switch (reason) {
+    case 'expo-go':
+      return 'Notifikasi push membutuhkan development build, bukan Expo Go.';
+    case 'emulator':
+      return 'Notifikasi push tidak didaftarkan di emulator. Gunakan perangkat fisik.';
+    case 'no-project-id':
+      return 'Project ID EAS tidak ditemukan di app.json.';
+    case 'no-backend':
+      return 'URL backend belum dikonfigurasi (EXPO_PUBLIC_API_URL).';
+    case 'web':
+      return 'Notifikasi push tidak tersedia di web.';
+    default:
+      return 'Modul notifikasi tidak tersedia di perangkat ini.';
+  }
+}
+
+function pushStatusText(status: PushStatus): string {
+  switch (status.kind) {
+    case 'registering':
+      return 'Mendaftarkan perangkat…';
+    case 'registered':
+      return 'Aktif. Perangkat ini terdaftar untuk notifikasi.';
+    case 'denied':
+      return 'Izin notifikasi ditolak. Aktifkan dari pengaturan perangkat.';
+    case 'unsupported':
+      return pushUnsupportedHint(status.reason);
+    case 'error':
+      return `Belum terdaftar: ${status.message}`;
+    default:
+      return 'Belum terdaftar. Tekan Aktifkan Notifikasi untuk memulai.';
+  }
+}
 
 /**
- * Pengaturan: menampilkan nama tampilan dari sumber state yang sama (sinkron
- * dengan Home & Profil) serta preferensi yang dipersist ke AsyncStorage.
+ * Pengaturan: profil tampilan, preferensi permainan, dan notifikasi push.
  */
 export default function SettingsScreen() {
   const insets = useSafeAreaInsets();
+  const { configured, status, user } = useAuthSession();
+  const network = useNetworkStatus();
+  const offline = network === 'offline';
+  const signedIn = configured && status === 'signedIn' && user !== null;
+
   const displayName = useUserStore((s) => s.displayName);
+  const setDisplayName = useUserStore((s) => s.setDisplayName);
   const defaultTargetScore = useUserStore((s) => s.defaultTargetScore);
   const setDefaultTargetScore = useUserStore((s) => s.setDefaultTargetScore);
+
+  const pushStatus = useNotificationStore((s) => s.pushStatus);
+  const lastNotification = useNotificationStore((s) => s.lastNotification);
+
+  const [nameDraft, setNameDraft] = useState<string | null>(null);
+  const [nameError, setNameError] = useState<string | null>(null);
+  const [busyAction, setBusyAction] = useState<BusyAction>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+
+  const busy = busyAction !== null;
+
+  const saveDisplayName = () => {
+    const error = setDisplayName(nameDraft ?? displayName);
+    if (error) {
+      setNameError(error);
+      return;
+    }
+    setNameError(null);
+    setNameDraft(null);
+    setNotice('Nama tampilan diperbarui. Nilai yang sama tampil di Home dan Akun.');
+  };
+
+  const doEnablePush = async () => {
+    if (!signedIn || busy || offline) return;
+    setBusyAction('push');
+    setError(null);
+    setNotice(null);
+    try {
+      const result = await registerPushForCurrentUser({ force: true });
+      if (result.kind === 'registered') {
+        setNotice('Notifikasi aktif untuk perangkat ini.');
+      } else if (result.kind === 'denied') {
+        setError('Izin notifikasi ditolak. Aktifkan lewat pengaturan perangkat.');
+      } else if (result.kind === 'unsupported') {
+        setError(pushUnsupportedHint(result.reason));
+      } else if (result.kind === 'error') {
+        setError(result.message);
+      }
+    } finally {
+      setBusyAction(null);
+    }
+  };
+
+  const doSendTestPush = async () => {
+    if (!signedIn || busy || offline) return;
+    setBusyAction('testPush');
+    setError(null);
+    setNotice(null);
+    try {
+      const result = await sendTestPushNotification({
+        title: 'Tes PentungScore',
+        body: 'Notifikasi uji berhasil dikirim dari backend.',
+        data: { url: '/(tabs)/saved' },
+      });
+      setNotice(
+        `Notifikasi uji terkirim ke ${result.sent} perangkat${
+          result.failed > 0 ? `, ${result.failed} gagal` : ''
+        }.`,
+      );
+    } catch (e) {
+      setError(
+        e instanceof Error ? e.message : 'Gagal mengirim notifikasi uji. Coba lagi.',
+      );
+    } finally {
+      setBusyAction(null);
+    }
+  };
 
   return (
     <View style={Common.screen}>
       <AppHeader title="Pengaturan" subtitle="Profil & preferensi permainan" showBack />
-      <ScrollView contentContainerStyle={[styles.scroll, { paddingBottom: insets.bottom + 24 }]}>
+      <ScrollView
+        contentContainerStyle={[styles.scroll, { paddingBottom: insets.bottom + 24 }]}>
         <View style={Common.content}>
+          {error ? <StatusBanner tone="error" text={error} style={styles.banner} /> : null}
+          {notice ? <StatusBanner tone="success" text={notice} style={styles.banner} /> : null}
+
           <View style={styles.card}>
             <Text accessibilityRole="header" style={styles.cardTitle}>
               Profil
@@ -32,14 +169,36 @@ export default function SettingsScreen() {
               <View style={styles.flex}>
                 <Text style={styles.profileName}>{displayName}</Text>
                 <Text style={styles.mutedText}>
-                  Nama yang sama tampil di Home dan tab Akun.
+                  Nama yang sama tampil di Home dan Akun.
                 </Text>
               </View>
             </View>
-            <Text style={styles.hint}>
-              Ubah nama lewat tab Akun → kartu Profil. Perubahan langsung terlihat di sini tanpa
-              muat ulang.
-            </Text>
+            <TextInput
+              accessibilityLabel="Nama tampilan"
+              accessibilityHint={`Maksimal ${MAX_DISPLAY_NAME_LENGTH} karakter`}
+              value={nameDraft ?? displayName}
+              onChangeText={(value) => {
+                setNameDraft(value);
+                setNameError(null);
+              }}
+              placeholder="Masukkan nama tampilan"
+              placeholderTextColor={Colors.muted}
+              maxLength={MAX_DISPLAY_NAME_LENGTH}
+              returnKeyType="done"
+              onSubmitEditing={saveDisplayName}
+              style={styles.nameInput}
+            />
+            {nameError ? (
+              <Text accessibilityRole="alert" style={styles.errorText}>
+                {nameError}
+              </Text>
+            ) : null}
+            <AppButton
+              label="Simpan Nama"
+              disabled={(nameDraft ?? displayName).trim() === displayName}
+              disabledReason="Nama sudah sama dengan yang tersimpan."
+              onPress={saveDisplayName}
+            />
           </View>
 
           <View style={styles.card}>
@@ -49,7 +208,10 @@ export default function SettingsScreen() {
             <Text style={styles.mutedText}>
               Target skor bawaan dipakai saat membuat permainan baru tanpa template.
             </Text>
-            <View style={styles.presets}>
+            <View
+              accessibilityRole="radiogroup"
+              accessibilityLabel="Target skor bawaan"
+              style={styles.presets}>
               {TARGET_PRESETS.map((preset) => {
                 const active = defaultTargetScore === preset;
                 return (
@@ -59,7 +221,11 @@ export default function SettingsScreen() {
                     accessibilityState={{ selected: active }}
                     accessibilityLabel={`Target skor bawaan ${preset} poin`}
                     onPress={() => setDefaultTargetScore(preset)}
-                    style={[styles.preset, active && styles.presetActive]}>
+                    style={({ pressed }) => [
+                      styles.preset,
+                      active && styles.presetActive,
+                      pressed && PressedStyle,
+                    ]}>
                     <Text style={[styles.presetText, active && styles.presetTextActive]}>
                       {preset}
                     </Text>
@@ -67,6 +233,63 @@ export default function SettingsScreen() {
                 );
               })}
             </View>
+          </View>
+
+          <View style={styles.card}>
+            <Text accessibilityRole="header" style={styles.cardTitle}>
+              Notifikasi
+            </Text>
+            <Text style={styles.mutedText}>
+              {signedIn
+                ? pushStatusText(pushStatus)
+                : 'Masuk ke akun untuk mengaktifkan notifikasi pada perangkat ini.'}
+            </Text>
+
+            {lastNotification ? (
+              <View style={styles.notificationPreview}>
+                <Text style={styles.notificationTitle}>
+                  {lastNotification.title || 'Notifikasi'}
+                </Text>
+                {lastNotification.body ? (
+                  <Text style={styles.mutedText}>{lastNotification.body}</Text>
+                ) : null}
+                <Text style={styles.notificationMeta}>
+                  {formatDate(lastNotification.receivedAt)}
+                </Text>
+              </View>
+            ) : null}
+
+            <AppButton
+              label="Aktifkan Notifikasi"
+              loading={busyAction === 'push'}
+              loadingLabel="Mendaftarkan…"
+              disabled={!signedIn || busy || offline}
+              disabledReason={
+                !signedIn
+                  ? 'Masuk ke akun terlebih dahulu.'
+                  : offline
+                    ? 'Pendaftaran notifikasi butuh koneksi internet.'
+                    : 'Tunggu proses sebelumnya selesai.'
+              }
+              onPress={doEnablePush}
+            />
+            <AppButton
+              label="Kirim Notifikasi Uji"
+              variant="ghost"
+              loading={busyAction === 'testPush'}
+              loadingLabel="Mengirim…"
+              disabled={!signedIn || busy || offline || pushStatus.kind !== 'registered'}
+              disabledReason={
+                !signedIn
+                  ? 'Masuk ke akun terlebih dahulu.'
+                  : offline
+                    ? 'Pengiriman notifikasi butuh koneksi internet.'
+                    : pushStatus.kind !== 'registered'
+                      ? 'Aktifkan notifikasi terlebih dahulu.'
+                      : 'Tunggu proses sebelumnya selesai.'
+              }
+              onPress={doSendTestPush}
+            />
           </View>
 
           <View style={styles.infoCard}>
@@ -93,7 +316,7 @@ export default function SettingsScreen() {
 
 const styles = StyleSheet.create({
   flex: { flex: 1 },
-  scroll: { paddingTop: 12, paddingHorizontal: 16 },
+  scroll: { paddingTop: 12, paddingHorizontal: 16, gap: 12 },
   card: {
     backgroundColor: Colors.card,
     borderWidth: 1,
@@ -101,11 +324,12 @@ const styles = StyleSheet.create({
     borderRadius: Radius.lg,
     padding: 16,
     gap: 12,
-    marginBottom: 12,
   },
   cardTitle: { color: Colors.ink, fontFamily: FontFamily.display, fontSize: 16 },
   mutedText: { color: Colors.muted, fontFamily: FontFamily.body, fontSize: 13, lineHeight: 19 },
   hint: { color: Colors.muted, fontFamily: FontFamily.body, fontSize: 12, lineHeight: 18 },
+  errorText: { color: Colors.danger, fontFamily: FontFamily.bodyMedium, fontSize: 13 },
+  banner: {},
   profileRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   profileIcon: {
     width: 48,
@@ -116,6 +340,28 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   profileName: { color: Colors.ink, fontFamily: FontFamily.bodySemi, fontSize: 16 },
+  nameInput: {
+    minHeight: MIN_TOUCH,
+    backgroundColor: Colors.raised,
+    borderWidth: 1,
+    borderColor: Colors.controlBorder,
+    borderRadius: Radius.md,
+    color: Colors.ink,
+    fontFamily: FontFamily.body,
+    fontSize: 15,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+  },
+  notificationPreview: {
+    backgroundColor: Colors.base,
+    borderWidth: 1,
+    borderColor: Colors.border,
+    borderRadius: Radius.md,
+    padding: 10,
+    gap: 4,
+  },
+  notificationTitle: { color: Colors.ink, fontFamily: FontFamily.bodySemi, fontSize: 13 },
+  notificationMeta: { color: Colors.muted, fontFamily: FontFamily.body, fontSize: 11 },
   presets: { flexDirection: 'row', gap: 8 },
   preset: {
     flex: 1,
@@ -123,7 +369,7 @@ const styles = StyleSheet.create({
     borderRadius: Radius.md,
     backgroundColor: Colors.raised,
     borderWidth: 1,
-    borderColor: Colors.border,
+    borderColor: Colors.controlBorder,
     alignItems: 'center',
     justifyContent: 'center',
   },

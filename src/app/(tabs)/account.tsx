@@ -1,12 +1,10 @@
 import { useState } from 'react';
 import {
   KeyboardAvoidingView,
-  Linking,
   Platform,
   ScrollView,
   StyleSheet,
   Text,
-  TextInput,
   View,
 } from 'react-native';
 import { MaterialIcons } from '@expo/vector-icons';
@@ -15,25 +13,20 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { DEFAULT_BASE_URL } from '../../api/client';
 import { apiErrorMessage } from '../../api/errors';
 import { AccountApi } from '../../auth/accountApi';
-import { getDisplayName, useAuthSession } from '../../auth/AuthContext';
+import { useAuthSession } from '../../auth/AuthContext';
 import { AppButton } from '../../components/AppButton';
 import { AppHeader } from '../../components/AppHeader';
 import { ConfirmSheet } from '../../components/ConfirmSheet';
 import { StatusBanner } from '../../components/StatusBanner';
 import { useNetworkStatus } from '../../hooks/useNetworkStatus';
-import {
-  registerPushForCurrentUser,
-  sendTestPushNotification,
-  unregisterPushForCurrentUser,
-} from '../../notifications/registration';
-import { useNotificationStore, type PushStatus } from '../../notifications/store';
+import { unregisterPushForCurrentUser } from '../../notifications/registration';
+import { useNotificationStore } from '../../notifications/store';
 import { parseSnapshot } from '../../sync/snapshot';
 import type { Snapshot } from '../../sync/snapshot';
-import { Colors, Common, FontFamily, MIN_TOUCH, Radius, Soft } from '../../theme';
+import { Colors, Common, FontFamily, Radius } from '../../theme';
 import { useStore } from '../../store';
-import { MAX_DISPLAY_NAME_LENGTH, useUserStore } from '../../userStore';
 
-type BusyAction = 'logout' | 'backup' | 'restore' | 'push' | 'testPush' | null;
+type BusyAction = 'logout' | 'backup' | 'restore' | null;
 type ConfirmAction = 'logout' | 'backup' | 'restore' | 'applyRestore' | null;
 
 /** Instance API cadangan cloud; null bila build tidak punya URL backend yang valid. */
@@ -53,40 +46,6 @@ function formatDate(iso: string | null): string {
   return date.toLocaleString('id-ID', { dateStyle: 'medium', timeStyle: 'short' });
 }
 
-function pushUnsupportedHint(reason: string): string {
-  switch (reason) {
-    case 'expo-go':
-      return 'Notifikasi push membutuhkan development build, bukan Expo Go.';
-    case 'emulator':
-      return 'Notifikasi push tidak didaftarkan di emulator. Gunakan perangkat fisik.';
-    case 'no-project-id':
-      return 'Project ID EAS tidak ditemukan di app.json.';
-    case 'no-backend':
-      return 'URL backend belum dikonfigurasi (EXPO_PUBLIC_API_URL).';
-    case 'web':
-      return 'Notifikasi push tidak tersedia di web.';
-    default:
-      return 'Modul notifikasi tidak tersedia di perangkat ini.';
-  }
-}
-
-function pushStatusText(status: PushStatus): string {
-  switch (status.kind) {
-    case 'registering':
-      return 'Mendaftarkan perangkat…';
-    case 'registered':
-      return 'Aktif — perangkat ini terdaftar untuk notifikasi.';
-    case 'denied':
-      return 'Izin notifikasi ditolak. Aktifkan dari pengaturan perangkat.';
-    case 'unsupported':
-      return pushUnsupportedHint(status.reason);
-    case 'error':
-      return `Belum terdaftar: ${status.message}`;
-    default:
-      return 'Belum terdaftar. Tekan Aktifkan Notifikasi untuk memulai.';
-  }
-}
-
 /** Tab Akun: profil sesi Supabase, keluar, serta cadangkan & pulihkan snapshot cloud. */
 export default function AccountScreen() {
   const insets = useSafeAreaInsets();
@@ -97,13 +56,7 @@ export default function AccountScreen() {
   const applySnapshot = useStore((s) => s.applySnapshot);
   const { configured, status, user, signOut } = useAuthSession();
   const pushStatus = useNotificationStore((s) => s.pushStatus);
-  const lastNotification = useNotificationStore((s) => s.lastNotification);
   const resetNotificationState = useNotificationStore((s) => s.resetNotificationState);
-  // Satu sumber data nama tampilan — sama dengan yang dibaca Home & Pengaturan.
-  const displayName = useUserStore((s) => s.displayName);
-  const setDisplayName = useUserStore((s) => s.setDisplayName);
-  const [nameDraft, setNameDraft] = useState<string | null>(null);
-  const [nameError, setNameError] = useState<string | null>(null);
 
   const [busyAction, setBusyAction] = useState<BusyAction>(null);
   const [error, setError] = useState<string | null>(null);
@@ -135,49 +88,6 @@ export default function AccountScreen() {
     } finally {
       setLastSynced(null);
       resetNotificationState();
-      setBusyAction(null);
-    }
-  };
-
-  const doEnablePush = async () => {
-    setBusyAction('push');
-    setError(null);
-    setNotice(null);
-    try {
-      const result = await registerPushForCurrentUser({ force: true });
-      if (result.kind === 'registered') {
-        setNotice('Notifikasi aktif untuk perangkat ini.');
-      } else if (result.kind === 'denied') {
-        setError('Izin notifikasi ditolak. Aktifkan lewat pengaturan perangkat.');
-      } else if (result.kind === 'unsupported') {
-        setError(pushUnsupportedHint(result.reason));
-      } else if (result.kind === 'error') {
-        setError(result.message);
-      }
-    } finally {
-      setBusyAction(null);
-    }
-  };
-
-  const doSendTestPush = async () => {
-    if (offline) return;
-    setBusyAction('testPush');
-    setError(null);
-    setNotice(null);
-    try {
-      const result = await sendTestPushNotification({
-        title: 'Tes PentungScore',
-        body: 'Notifikasi uji berhasil dikirim dari backend.',
-        data: { url: '/(tabs)/saved' },
-      });
-      setNotice(
-        `Notifikasi uji terkirim ke ${result.sent} perangkat${
-          result.failed > 0 ? `, ${result.failed} gagal` : ''
-        }.`,
-      );
-    } catch (e) {
-      setError(apiErrorMessage(e, 'Gagal mengirim notifikasi uji. Coba lagi.'));
-    } finally {
       setBusyAction(null);
     }
   };
@@ -258,18 +168,6 @@ export default function AccountScreen() {
     if (confirm === 'applyRestore') setPendingRestore(null);
   };
 
-  const saveDisplayName = () => {
-    const error = setDisplayName(nameDraft ?? displayName);
-    if (error) {
-      setNameError(error);
-      return;
-    }
-    setNameError(null);
-    setNameDraft(null);
-    setError(null);
-    setNotice('Nama tampilan diperbarui. Nilai yang sama tampil di Home dan Pengaturan.');
-  };
-
   return (
     <View style={Common.screen}>
       <AppHeader title="Akun" subtitle="Cadangan cloud untuk pemain & sesi" />
@@ -290,41 +188,11 @@ export default function AccountScreen() {
             {error ? <StatusBanner tone="error" text={error} style={styles.banner} /> : null}
             {notice ? <StatusBanner tone="success" text={notice} style={styles.banner} /> : null}
 
-            <View style={styles.card}>
-              <Text accessibilityRole="header" style={styles.cardTitle}>
-                Profil
-              </Text>
-              <Text style={styles.mutedText}>
-                Satu nama tampilan untuk Home, Profil, dan Pengaturan. Disimpan lokal di perangkat
-                ini.
-              </Text>
-              <TextInput
-                accessibilityLabel="Nama tampilan"
-                accessibilityHint={`Maksimal ${MAX_DISPLAY_NAME_LENGTH} karakter`}
-                value={nameDraft ?? displayName}
-                onChangeText={(value) => {
-                  setNameDraft(value);
-                  setNameError(null);
-                }}
-                placeholder="Masukkan nama tampilan"
-                placeholderTextColor={Colors.muted}
-                maxLength={MAX_DISPLAY_NAME_LENGTH}
-                returnKeyType="done"
-                onSubmitEditing={saveDisplayName}
-                style={styles.nameInput}
-              />
-              {nameError ? (
-                <Text accessibilityRole="alert" style={styles.errorText}>
-                  {nameError}
-                </Text>
-              ) : null}
-              <AppButton
-                label="Simpan Nama"
-                disabled={(nameDraft ?? displayName).trim() === displayName}
-                disabledReason="Nama sudah sama dengan yang tersimpan."
-                onPress={saveDisplayName}
-              />
-            </View>
+            <AppButton
+              label="Buka Pengaturan"
+              variant="ghost"
+              onPress={() => router.push('/settings')}
+            />
 
             {!configured ? (
               <View style={styles.card}>
@@ -352,79 +220,6 @@ export default function AccountScreen() {
               </View>
             ) : (
               <>
-                <View style={styles.card}>
-                  <View style={styles.profileRow}>
-                    <View style={styles.profileIcon}>
-                      <MaterialIcons name="person" size={26} color={Colors.accent} />
-                    </View>
-                    <View style={styles.flex}>
-                      <Text style={styles.profileName}>{getDisplayName(user)}</Text>
-                      <Text style={styles.profileEmail}>{user.email ?? ''}</Text>
-                    </View>
-                    <View style={styles.badge}>
-                      <Text style={styles.badgeText}>Masuk</Text>
-                    </View>
-                  </View>
-                </View>
-
-                <View style={styles.card}>
-                  <Text accessibilityRole="header" style={styles.cardTitle}>
-                    Notifikasi
-                  </Text>
-                  <Text style={styles.mutedText}>{pushStatusText(pushStatus)}</Text>
-
-                  {lastNotification ? (
-                    <View style={styles.notificationPreview}>
-                      <Text style={styles.notificationTitle}>
-                        {lastNotification.title || 'Notifikasi'}
-                      </Text>
-                      {lastNotification.body ? (
-                        <Text style={styles.mutedText}>{lastNotification.body}</Text>
-                      ) : null}
-                      <Text style={styles.notificationMeta}>
-                        {formatDate(lastNotification.receivedAt)}
-                      </Text>
-                    </View>
-                  ) : null}
-
-                  <AppButton
-                    label="Aktifkan Notifikasi"
-                    loading={busyAction === 'push'}
-                    loadingLabel="Mendaftarkan…"
-                    disabled={busy || offline}
-                    disabledReason={
-                      offline
-                        ? 'Pendaftaran notifikasi butuh koneksi internet.'
-                        : 'Tunggu proses sebelumnya selesai.'
-                    }
-                    onPress={doEnablePush}
-                  />
-                  <AppButton
-                    label="Kirim Notifikasi Uji"
-                    variant="ghost"
-                    loading={busyAction === 'testPush'}
-                    loadingLabel="Mengirim…"
-                    disabled={busy || offline || pushStatus.kind !== 'registered'}
-                    disabledReason={
-                      offline
-                        ? 'Pengiriman notifikasi butuh koneksi internet.'
-                        : pushStatus.kind !== 'registered'
-                          ? 'Aktifkan notifikasi terlebih dahulu.'
-                          : 'Tunggu proses sebelumnya selesai.'
-                    }
-                    onPress={doSendTestPush}
-                  />
-                  {pushStatus.kind === 'denied' ? (
-                    <AppButton
-                      label="Buka Pengaturan"
-                      variant="ghost"
-                      onPress={() => {
-                        void Linking.openSettings();
-                      }}
-                    />
-                  ) : null}
-                </View>
-
                 <View style={styles.card}>
                   <Text accessibilityRole="header" style={styles.cardTitle}>
                     Cadangan Cloud
@@ -547,7 +342,7 @@ export default function AccountScreen() {
 
 const styles = StyleSheet.create({
   flex: { flex: 1 },
-  scroll: { paddingTop: 12, paddingHorizontal: 16 },
+  scroll: { paddingTop: 12, paddingHorizontal: 16, gap: 12 },
   card: {
     backgroundColor: Colors.card,
     borderWidth: 1,
@@ -555,52 +350,10 @@ const styles = StyleSheet.create({
     borderRadius: Radius.lg,
     padding: 16,
     gap: 12,
-    marginBottom: 12,
   },
   cardTitle: { color: Colors.ink, fontFamily: FontFamily.display, fontSize: 16 },
   mutedText: { color: Colors.muted, fontFamily: FontFamily.body, fontSize: 13, lineHeight: 19 },
-  nameInput: {
-    minHeight: MIN_TOUCH,
-    backgroundColor: Colors.raised,
-    borderWidth: 1,
-    borderColor: Colors.border,
-    borderRadius: Radius.md,
-    color: Colors.ink,
-    fontFamily: FontFamily.body,
-    fontSize: 15,
-    paddingHorizontal: 12,
-    paddingVertical: 10,
-  },
-  errorText: { color: Colors.danger, fontFamily: FontFamily.bodyMedium, fontSize: 13 },
-  banner: { marginBottom: 12 },
-  profileRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
-  profileIcon: {
-    width: 48,
-    height: 48,
-    borderRadius: 24,
-    backgroundColor: Soft.accentSoft,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  profileName: { color: Colors.ink, fontFamily: FontFamily.bodySemi, fontSize: 16 },
-  profileEmail: { color: Colors.muted, fontFamily: FontFamily.body, fontSize: 13 },
-  badge: {
-    backgroundColor: Soft.accentSoft,
-    borderRadius: Radius.full,
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-  },
-  badgeText: { color: Colors.accent, fontFamily: FontFamily.bodySemi, fontSize: 11 },
-  notificationPreview: {
-    backgroundColor: Colors.base,
-    borderWidth: 1,
-    borderColor: Colors.border,
-    borderRadius: Radius.md,
-    padding: 10,
-    gap: 4,
-  },
-  notificationTitle: { color: Colors.ink, fontFamily: FontFamily.bodySemi, fontSize: 13 },
-  notificationMeta: { color: Colors.muted, fontFamily: FontFamily.body, fontSize: 11 },
+  banner: {},
   infoCard: {
     backgroundColor: Colors.base,
     borderWidth: 1,
