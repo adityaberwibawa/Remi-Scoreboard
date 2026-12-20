@@ -234,7 +234,7 @@ function RootNavigator() {
           screenOptions={{
             headerShown: false,
             contentStyle: { backgroundColor: Colors.base },
-            animation: 'slide_from_right',
+            animation: 'fade',
           }}>
           <Stack.Screen name="(tabs)" />
           <Stack.Screen name="(auth)" />
