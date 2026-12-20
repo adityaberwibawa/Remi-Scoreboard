@@ -38,7 +38,7 @@ export function useNotificationBridge(options: NotificationBridgeOptions): void 
   const navigatingRef = useRef(false);
   const navigateTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  // Task 03 — timer penahan navigasi dibersihkan saat bridge dilepas.
+  // Bersihkan timer penahan navigasi saat bridge dilepas.
   useEffect(
     () => () => {
       if (navigateTimerRef.current) clearTimeout(navigateTimerRef.current);

@@ -1,5 +1,5 @@
 /**
- * Task 02 — bukti regresi optimasi rendering.
+ * Bukti regresi optimasi rendering ScoreModal.
  *
  * Sebelum optimasi, setiap ketikan pada satu stepper skor me-render ulang
  * seluruh baris pemain. Setelah `ScoreRow` di-memo, hanya baris yang berubah

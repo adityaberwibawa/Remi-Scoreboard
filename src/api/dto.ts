@@ -1,23 +1,6 @@
 /**
- * Task 01 — Data Modeling / DTO (Week 4).
- *
- * Pola dari PPT (slide "DATA MODELING / DTO"):
- *   SERVER DATA (lengkap, snake_case) → DTO (field terpilih) → APPLICATION DATA → UI.
- *
- * Analogi PPT: resource `Program` { id, name, description, image, status, created_at, updated_at }
- * Adaptasi PentungScore: resource `SessionTemplate` dengan bentuk yang sama, dipakai sebagai
- * template sesi remi dari server. Player & GameSession inti tetap offline-first (SQLite).
- *
- * Contoh JSON server (response.json):
- * {
- *   "id": 1,
- *   "name": "Remi Santai",
- *   "description": "Template sesi santai 4 pemain.",
- *   "image": "",
- *   "status": "active",
- *   "created_at": "2024-01-01",
- *   "updated_at": "2024-01-10"
- * }
+ * Mapping data mentah dari `/api/templates` ke model aplikasi.
+ * Player & GameSession inti tetap offline-first (SQLite).
  */
 
 /** Status template yang dikenal aplikasi. */
@@ -71,7 +54,7 @@ function toIntInRange(value: unknown, min: number, max: number, fallback: number
 
 /**
  * Mapping satu item server → data model aplikasi.
- * - `name` → `title` (seperti contoh PPT `item.name` → `title`)
+ * - `name` → `title`
  * - `created_at` / `updated_at` sengaja dibuang (tidak dibutuhkan UI)
  * - Kembalikan `null` bila item tidak valid agar bisa difilter.
  */

@@ -1,4 +1,4 @@
-/** Task 03 — Section dinamis: tampilkan data API pada UI yang sudah ada (tanpa merombak). */
+/** Bagian template sesi: loading, error, cache/mock, dan daftar kartu template. */
 import { memo } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
 import { MaterialIcons } from '@expo/vector-icons';

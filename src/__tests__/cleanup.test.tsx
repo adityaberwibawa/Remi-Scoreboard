@@ -1,9 +1,9 @@
 /**
- * Task 03 — regresi kebocoran memori.
+ * Regresi kebocoran memori saat unmount.
  *
  * Memastikan listener, timer, dan pembaruan state setelah await dibersihkan
- * ketika layar/hook dilepas (unmount), sehingga navigasi berulang tidak
- * menumpuk timer atau memori.
+ * ketika layar/hook dilepas, sehingga navigasi berulang tidak menumpuk timer
+ * atau memori.
  */
 import { act, renderHook, waitFor } from '@testing-library/react-native';
 import * as Notifications from 'expo-notifications';

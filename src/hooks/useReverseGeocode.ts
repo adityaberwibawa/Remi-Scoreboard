@@ -12,8 +12,7 @@ export function useReverseGeocode(point: GeoPoint | null) {
   const requestIdRef = useRef(0);
   const aliveRef = useRef(true);
 
-  // Task 03 — tandai komponen hidup/mati agar request HTTP yang selesai
-  // setelah unmount tidak memanggil setState pada komponen yang sudah lepas.
+  // Hindari setState setelah unmount ketika request reverse geocode selesai.
   useEffect(() => {
     aliveRef.current = true;
     return () => {

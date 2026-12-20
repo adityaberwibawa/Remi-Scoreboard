@@ -250,8 +250,7 @@ export default function GameScreen() {
     }, [loadAll]),
   );
 
-  // Task 03 — timer toast dibersihkan saat layar dilepas agar tidak
-  // memanggil setState setelah komponen unmount.
+  // Bersihkan timer toast saat unmount agar tidak setState setelah komponen lepas.
   useEffect(
     () => () => {
       if (toastTimer.current) clearTimeout(toastTimer.current);
