@@ -23,9 +23,7 @@ insert into public.session_templates
   (name, description, status, min_players, target_score_enabled, target_score)
 select name, description, status, min_players, target_score_enabled, target_score
 from (values
-  ('Remi Santai', 'Template sesi santai 4 pemain, cocok untuk mabar keluarga.', 'active', 4, false, 0),
-  ('Remi Serius', 'Template sesi 6 pemain dengan target skor 500.', 'active', 2, true, 500),
-  ('Turnamen Mingguan', 'Template turnamen multi-ronde untuk komunitas.', 'active', 4, false, 0),
-  ('Arsip 2023 (Nonaktif)', 'Template lama yang sudah tidak dipakai.', 'inactive', 2, false, 0)
+  ('Remi Santai', 'Template sesi santai 4 pemain, cocok untuk mabar keluarga.', 'active', 4, false, 1000),
+  ('Remi Compe', 'Template sesi kompetitif dengan target skor 500.', 'active', 2, false, 500)
 ) as seeds(name, description, status, min_players, target_score_enabled, target_score)
 where not exists (select 1 from public.session_templates);
