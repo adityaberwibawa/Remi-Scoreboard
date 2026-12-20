@@ -1,4 +1,4 @@
-/** PentungScore — tema terpusat. Satu-satunya sumber warna & gaya. */
+/** RemiScore — tema terpusat. Satu-satunya sumber warna & gaya. */
 import { StyleSheet } from 'react-native';
 
 export const Colors = {

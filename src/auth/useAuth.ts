@@ -122,7 +122,7 @@ export const useAuth = create<AuthState>((set, get) => ({
     if (remainingLockoutMs(lockUntil) > 0) return 'Masih dikunci. Tunggu timer habis.';
     try {
       const res = await LocalAuthentication.authenticateAsync({
-        promptMessage: 'Buka PentungScore',
+        promptMessage: 'Buka RemiScore',
         fallbackLabel: 'Gunakan PIN',
       });
       if (!res.success) return 'Autentikasi biometrik gagal.';

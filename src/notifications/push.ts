@@ -28,7 +28,7 @@ export interface PushRegistrationOptions {
   force?: boolean;
 }
 
-/** Project ID EAS PentungScore dari app.json (extra.eas.projectId). */
+/** Project ID EAS RemiScore dari app.json (extra.eas.projectId). */
 export function getEasProjectId(): string | null {
   const extra = Constants.expoConfig?.extra as
     | { eas?: { projectId?: unknown } }

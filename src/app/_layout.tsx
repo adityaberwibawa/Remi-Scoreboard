@@ -199,7 +199,7 @@ function RootNavigator() {
         <ActivityIndicator
           size="large"
           color={Colors.accent}
-          accessibilityLabel="Memuat PentungScore"
+          accessibilityLabel="Memuat RemiScore"
         />
       </View>
     );

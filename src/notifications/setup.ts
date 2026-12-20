@@ -2,7 +2,7 @@ import { Platform } from 'react-native';
 import * as Notifications from 'expo-notifications';
 
 /** Channel Android untuk notifikasi remote dari backend. */
-export const PUSH_CHANNEL_ID = 'pentungscore-push';
+export const PUSH_CHANNEL_ID = 'RemiScore-push';
 
 /**
  * Handler foreground: tampilkan banner, daftar notifikasi, dan suara.
@@ -33,7 +33,7 @@ export async function ensurePushNotificationChannelAsync(): Promise<void> {
   try {
     await Notifications.setNotificationChannelAsync(PUSH_CHANNEL_ID, {
       name: 'Pemberitahuan Pentung',
-      description: 'Notifikasi permainan, giliran, dan info dari PentungScore.',
+      description: 'Notifikasi permainan, giliran, dan info dari RemiScore.',
       importance: 6 as Notifications.AndroidImportance,
       vibrationPattern: [0, 200, 120, 200],
       lightColor: '#34D399',

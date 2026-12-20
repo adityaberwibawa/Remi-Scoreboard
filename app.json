@@ -1,9 +1,9 @@
 {
   "expo": {
-    "name": "PentungScore",
+    "name": "RemiScore",
     "slug": "pentungscore",
     "version": "1.0.0",
-    "scheme": "pentungscore",
+    "scheme": "RemiScore",
     "orientation": "default",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "dark",
@@ -13,9 +13,9 @@
         "usesNonExemptEncryption": false
       },
       "infoPlist": {
-        "NSCameraUsageDescription": "PentungScore memakai kamera untuk foto profil pemain.",
-        "NSPhotoLibraryUsageDescription": "PentungScore memakai galeri untuk foto profil pemain.",
-        "NSFaceIDUsageDescription": "PentungScore memakai Face ID agar hanya pemilik perangkat yang bisa membuka data permainan."
+        "NSCameraUsageDescription": "RemiScore memakai kamera untuk foto profil pemain.",
+        "NSPhotoLibraryUsageDescription": "RemiScore memakai galeri untuk foto profil pemain.",
+        "NSFaceIDUsageDescription": "RemiScore memakai Face ID agar hanya pemilik perangkat yang bisa membuka data permainan."
       }
     },
     "android": {
@@ -60,28 +60,28 @@
       [
         "expo-image-picker",
         {
-          "photosPermission": "PentungScore memakai galeri untuk foto profil pemain.",
-          "cameraPermission": "PentungScore memakai kamera untuk foto profil pemain."
+          "photosPermission": "RemiScore memakai galeri untuk foto profil pemain.",
+          "cameraPermission": "RemiScore memakai kamera untuk foto profil pemain."
         }
       ],
       [
         "expo-secure-store",
         {
           "configureAndroidBackup": true,
-          "faceIDPermission": "PentungScore memakai Face ID agar hanya pemilik perangkat yang bisa membuka data permainan."
+          "faceIDPermission": "RemiScore memakai Face ID agar hanya pemilik perangkat yang bisa membuka data permainan."
         }
       ],
       [
         "expo-local-authentication",
         {
-          "faceIDPermission": "PentungScore memakai Face ID agar hanya pemilik perangkat yang bisa membuka data permainan."
+          "faceIDPermission": "RemiScore memakai Face ID agar hanya pemilik perangkat yang bisa membuka data permainan."
         }
       ],
       [
         "expo-location",
         {
-          "locationWhenInUsePermission": "PentungScore memakai lokasi untuk menampilkan peta, alamat, dan area bermain.",
-          "locationAlwaysAndWhenInUsePermission": "PentungScore memakai lokasi di latar belakang agar area bermain tetap dipantau saat aplikasi tertutup.",
+          "locationWhenInUsePermission": "RemiScore memakai lokasi untuk menampilkan peta, alamat, dan area bermain.",
+          "locationAlwaysAndWhenInUsePermission": "RemiScore memakai lokasi di latar belakang agar area bermain tetap dipantau saat aplikasi tertutup.",
           "isAndroidBackgroundLocationEnabled": true,
           "isIosBackgroundLocationEnabled": true
         }
@@ -90,7 +90,7 @@
         "expo-notifications",
         {
           "color": "#34D399",
-          "defaultChannel": "pentungscore-push"
+          "defaultChannel": "RemiScore-push"
         }
       ],
       [

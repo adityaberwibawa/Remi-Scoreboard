@@ -11,7 +11,7 @@ export const NOMINATIM_ENDPOINT = 'https://nominatim.openstreetmap.org/reverse';
 export const REVERSE_GEOCODE_CACHE_LIMIT = 32;
 const HTTP_TIMEOUT_MS = 5000;
 const MIN_HTTP_INTERVAL_MS = 1100;
-const USER_AGENT = 'PentungScore/1.0 (https://github.com/adityaberwibawa/Remi-Scoreboard)';
+const USER_AGENT = 'RemiScore/1.0 (https://github.com/adityaberwibawa/Remi-Scoreboard)';
 
 interface NominatimAddress {
   amenity?: string;
