@@ -46,6 +46,9 @@ firebase-service-account*.json
 # codegraph index
 .codegraph/
 
+# Command Code local settings
+.commandcode/
+
 # generated native folders
 /ios
 /android
