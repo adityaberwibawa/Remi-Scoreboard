@@ -32,7 +32,7 @@ export async function ensurePushNotificationChannelAsync(): Promise<void> {
   if (Platform.OS !== 'android') return;
   try {
     await Notifications.setNotificationChannelAsync(PUSH_CHANNEL_ID, {
-      name: 'Pemberitahuan Pentung',
+      name: 'Pemberitahuan RemiScore',
       description: 'Notifikasi permainan, giliran, dan info dari RemiScore.',
       importance: 6 as Notifications.AndroidImportance,
       vibrationPattern: [0, 200, 120, 200],

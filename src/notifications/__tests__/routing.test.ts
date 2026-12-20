@@ -10,11 +10,14 @@ describe('parseNotificationTarget', () => {
   });
 
   it('menerima deep link dengan scheme aplikasi', () => {
-    expect(parseNotificationTarget({ url: 'pentungscore://game/abc123' })).toBe(
+    expect(parseNotificationTarget({ url: 'remiscore://game/abc123' })).toBe(
       '/game/abc123',
     );
-    expect(parseNotificationTarget({ url: 'pentungscore://(tabs)/players' })).toBe(
+    expect(parseNotificationTarget({ url: 'remiscore://(tabs)/players' })).toBe(
       '/(tabs)/players',
+    );
+    expect(parseNotificationTarget({ url: 'RemiScore://game/abc123' })).toBe(
+      '/game/abc123',
     );
   });
 

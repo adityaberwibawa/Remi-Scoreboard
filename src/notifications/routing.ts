@@ -2,14 +2,14 @@
  * Parsing payload notifikasi → route expo-router.
  *
  * Backend boleh mengirim salah satu bentuk:
- * - data.url / data.route : "/game/abc123" atau "pentungscore://game/abc123"
+ * - data.url / data.route : "/game/abc123" atau "remiscore://game/abc123"
  * - data.screen + data.sessionId / data.id
  * - data.sessionId saja (fallback ke /game/<id>)
  *
  * Hanya route yang dikenal yang diizinkan, sehingga payload tidak bisa
  * mengarahkan aplikasi ke URL eksternal atau skema berbahaya.
  */
-const APP_SCHEME = 'pentungscore://';
+const APP_SCHEME = 'remiscore://';
 const GAME_ID_PATTERN = /^[A-Za-z0-9_-]{1,64}$/;
 
 const TAB_ROUTES: Record<string, string> = {
