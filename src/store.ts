@@ -12,6 +12,7 @@ import {
   insertRound,
   insertSession,
   replaceAllData,
+  resetSessionRounds,
   updatePlayer,
   updateRound,
   updateSessionMeta,
@@ -55,6 +56,7 @@ interface PentungState {
     editRoundNumber?: number,
   ) => Promise<{ completed: boolean; winnerName?: string; error?: string }>;
   undoLastRound: (sessionId: string) => Promise<{ undone: boolean; error?: string }>;
+  resetSession: (sessionId: string) => Promise<{ reset: boolean; error?: string }>;
   deleteSession: (sessionId: string) => Promise<string | null>;
   /** Ganti seluruh data lokal dengan snapshot cloud (pulihkan cadangan). */
   applySnapshot: (players: Player[], sessions: GameSession[]) => Promise<string | null>;
@@ -305,6 +307,27 @@ export const useStore = create<PentungState>((set, get) => ({
     const updated: GameSession = { ...session, rounds: session.rounds.slice(0, -1) };
     set({ sessions: sessions.map((s) => (s.id === sessionId ? updated : s)) });
     return { undone: true };
+  },
+
+  resetSession: async (sessionId) => {
+    const { sessions } = get();
+    const session = sessions.find((s) => s.id === sessionId);
+    if (!session || session.rounds.length === 0) {
+      return { reset: false };
+    }
+    try {
+      await resetSessionRounds(sessionId);
+    } catch {
+      return { reset: false, error: 'Gagal mengreset sesi. Coba lagi.' };
+    }
+    const updated: GameSession = {
+      ...session,
+      rounds: [],
+      status: 'ongoing',
+      winnerPlayerId: undefined,
+    };
+    set({ sessions: sessions.map((s) => (s.id === sessionId ? updated : s)) });
+    return { reset: true };
   },
 
   deleteSession: async (sessionId) => {

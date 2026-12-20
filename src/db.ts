@@ -340,6 +340,17 @@ export async function deleteLastRound(sessionId: string, roundNumber: number): P
   );
 }
 
+export async function resetSessionRounds(sessionId: string): Promise<void> {
+  const db = await getDb();
+  await db.runAsync('DELETE FROM rounds WHERE session_id = ?', sessionId);
+  await db.runAsync(
+    'UPDATE sessions SET status = ?, winner_id = ? WHERE id = ?',
+    'ongoing',
+    null,
+    sessionId,
+  );
+}
+
 export async function deleteSessionRow(sessionId: string): Promise<void> {
   const db = await getDb();
   await db.runAsync('DELETE FROM rounds WHERE session_id = ?', sessionId);

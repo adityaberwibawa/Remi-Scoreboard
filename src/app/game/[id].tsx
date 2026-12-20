@@ -236,12 +236,14 @@ export default function GameScreen() {
   const loadAll = useStore((s) => s.loadAll);
   const saveRound = useStore((s) => s.saveRound);
   const undoLastRound = useStore((s) => s.undoLastRound);
+  const resetSession = useStore((s) => s.resetSession);
   const deleteSession = useStore((s) => s.deleteSession);
 
   const [editTarget, setEditTarget] = useState<EditTarget | null>(null);
   const [showRanking, setShowRanking] = useState(false);
   const [showMenu, setShowMenu] = useState(false);
   const [confirmUndo, setConfirmUndo] = useState(false);
+  const [confirmReset, setConfirmReset] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [winner, setWinner] = useState<string | null>(null);
   const [toast, setToast] = useState<{ text: string; tone: 'success' | 'error' } | null>(null);
@@ -320,6 +322,10 @@ export default function GameScreen() {
     setShowMenu(false);
     setConfirmUndo(true);
   }, []);
+  const askReset = useCallback(() => {
+    setShowMenu(false);
+    setConfirmReset(true);
+  }, []);
   const askDelete = useCallback(() => {
     setShowMenu(false);
     setConfirmDelete(true);
@@ -361,6 +367,19 @@ export default function GameScreen() {
     }
     announce(res.undone ? 'Ronde terakhir dihapus.' : 'Tidak ada ronde untuk dihapus.');
   }, [announce, session, undoing, undoLastRound]);
+
+  const handleResetSession = useCallback(async () => {
+    if (!session || undoing) return;
+    setConfirmReset(false);
+    setUndoing(true);
+    const res = await resetSession(session.id);
+    setUndoing(false);
+    if (res.error) {
+      announce(res.error, 'error');
+      return;
+    }
+    announce(res.reset ? 'Sesi direset ke ronde 1.' : 'Tidak ada ronde untuk direset.');
+  }, [announce, resetSession, session, undoing]);
 
   const handleDeleteSession = useCallback(async () => {
     if (!session) return;
@@ -603,6 +622,15 @@ export default function GameScreen() {
                 onPress={askUndo}
               />
             ) : null}
+            {session.rounds.length > 0 ? (
+              <MenuRow
+                icon="restart-alt"
+                label="Reset Sesi"
+                hint="Kosongkan semua ronde dan skor"
+                danger
+                onPress={askReset}
+              />
+            ) : null}
             <MenuRow
               icon="delete-outline"
               label="Hapus Sesi Ini"
@@ -622,6 +650,15 @@ export default function GameScreen() {
         destructive
         onCancel={() => setConfirmUndo(false)}
         onConfirm={handleUndo}
+      />
+      <ConfirmSheet
+        visible={confirmReset}
+        title="Reset Sesi Ini?"
+        message="Semua ronde dan skor akan dihapus, lalu sesi kembali ke ronde 1."
+        confirmLabel="Reset Sesi"
+        destructive
+        onCancel={() => setConfirmReset(false)}
+        onConfirm={handleResetSession}
       />
       <ConfirmSheet
         visible={confirmDelete}
