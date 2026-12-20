@@ -245,7 +245,7 @@ function RootNavigator() {
           />
           <Stack.Screen
             name="game/[id]"
-            options={{ presentation: 'card', gestureEnabled: true }}
+            options={{ presentation: 'card', gestureEnabled: true, animation: 'slide_from_right' }}
           />
         </Stack>
         {lifecycleNotice ? (
