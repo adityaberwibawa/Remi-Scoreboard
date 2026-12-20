@@ -1,5 +1,5 @@
 -- Jalankan sekali di Supabase Dashboard > SQL Editor (setelah 004_supabase_auth.sql).
--- Token Expo Push per perangkat untuk notifikasi push PentungScore.
+-- Token Expo Push per perangkat untuk notifikasi push RemiScore.
 --
 -- Satu baris = satu perangkat per akun. device_id dibuat acak di aplikasi dan
 -- disimpan lokal, sehingga registrasi berulang bersifat idempoten (upsert).

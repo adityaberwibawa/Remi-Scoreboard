@@ -1,10 +1,10 @@
-# DESIGN.md — PentungScore
+# DESIGN.md — RemiScore
 
 Catatan alasan keputusan desain. Sumber teknis token ada di `src/theme.ts`.
 
 ## Karakter produk
 
-PentungScore adalah papan skor remi untuk dimainkan bersama di satu meja. Pengguna memegang ponsel sambil kartu di tangan, sering mengetuk cepat di sela giliran, dan kadang bermain di ruangan redup atau malam. Karena itu tampilan harus tenang, angka mudah dipindai, dan setiap kontrol bisa dijangkau jempol.
+RemiScore adalah papan skor remi untuk dimainkan bersama di satu meja. Pengguna memegang ponsel sambil kartu di tangan, sering mengetuk cepat di sela giliran, dan kadang bermain di ruangan redup atau malam. Karena itu tampilan harus tenang, angka mudah dipindai, dan setiap kontrol bisa dijangkau jempol.
 
 ## Dial
 

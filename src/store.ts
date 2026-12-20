@@ -33,7 +33,7 @@ interface CreateSessionInput {
   rules: SessionRules;
 }
 
-interface PentungState {
+interface RemiState {
   ready: boolean;
   /** True setelah data lokal pernah berhasil dimuat minimal sekali. */
   hasLoadedOnce: boolean;
@@ -66,7 +66,7 @@ function suitForSeat(seatIndex: number): Suit {
   return nextSuit(seatIndex);
 }
 
-export const useStore = create<PentungState>((set, get) => ({
+export const useStore = create<RemiState>((set, get) => ({
   ready: false,
   hasLoadedOnce: false,
   loadError: null,
