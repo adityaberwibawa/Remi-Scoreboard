@@ -26,11 +26,11 @@ if (process.env.DATA) {
 
 const message = {
   to: token,
-  title: process.env.TITLE ?? 'Tes PentungScore',
+  title: process.env.TITLE ?? 'Tes RemiScore',
   body: process.env.BODY ?? 'Notifikasi uji dari script backend.',
   sound: 'default',
   priority: 'high',
-  channelId: process.env.CHANNEL_ID ?? 'pentungscore-push',
+  channelId: process.env.CHANNEL_ID ?? 'RemiScore-push',
   data,
 };
 

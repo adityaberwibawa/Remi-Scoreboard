@@ -8,7 +8,7 @@ import { db, query } from './db.js';
  * disimpan di proyek Expo (EAS), bukan di server ini.
  */
 export const EXPO_PUSH_URL = 'https://exp.host/--/api/v2/push/send';
-export const PUSH_CHANNEL_ID = 'pentungscore-push';
+export const PUSH_CHANNEL_ID = 'RemiScore-push';
 
 const MAX_BATCH = 100;
 const REQUEST_TIMEOUT_MS = 10_000;

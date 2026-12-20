@@ -1,6 +1,6 @@
-# PentungScore API
+# RemiScore API
 
-Vercel Functions API untuk cadangan cloud PentungScore. Backend ini memakai Supabase Postgres melalui REST API dan Node.js built-in crypto; tidak memerlukan dependency runtime tambahan.
+Vercel Functions API untuk cadangan cloud RemiScore. Backend ini memakai Supabase Postgres melalui REST API dan Node.js built-in crypto; tidak memerlukan dependency runtime tambahan.
 
 Autentikasi dikelola oleh **Supabase Auth** di sisi aplikasi (sign up / sign in / sign out lewat `@supabase/supabase-js`). Backend hanya memvalidasi `access token` yang dikirim aplikasi.
 

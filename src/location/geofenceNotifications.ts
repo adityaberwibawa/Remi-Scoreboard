@@ -7,7 +7,7 @@ import {
   type NotificationPermission,
 } from '../notifications/permissions';
 
-export const GEOFENCE_CHANNEL_ID = 'pentungscore-geofence';
+export const GEOFENCE_CHANNEL_ID = 'remiscore-geofence';
 
 export type GeofenceNotificationPermission = NotificationPermission;
 

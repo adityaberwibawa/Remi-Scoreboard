@@ -3,7 +3,7 @@
     "name": "RemiScore",
     "slug": "pentungscore",
     "version": "1.0.0",
-    "scheme": "RemiScore",
+    "scheme": "remiscore",
     "orientation": "default",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "dark",

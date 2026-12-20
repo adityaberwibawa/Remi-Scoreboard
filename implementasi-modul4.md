@@ -1,6 +1,6 @@
 # Implementasi Modul 4 — Autentikasi & Sesi
 
-Pemetaan empat poin Modul 4 pada **PentungScore**.
+Pemetaan empat poin Modul 4 pada **RemiScore**.
 
 | | |
 | --- | --- |

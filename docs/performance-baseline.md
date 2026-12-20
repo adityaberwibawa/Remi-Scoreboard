@@ -1,4 +1,4 @@
-# Baseline Performa — PentungScore
+# Baseline Performa — RemiScore
 
 Dokumen ini adalah keluaran **Task 01** (baseline) sekaligus lembar pembanding untuk
 **Task 02** (optimasi rendering) dan **Task 03** (pencegahan memory leak).

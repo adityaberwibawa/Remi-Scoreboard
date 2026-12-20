@@ -8,8 +8,8 @@ import { clampRadius, isValidCoordinate, type GeoPoint } from './geo';
 import { geofenceAreaSignature, sameGeofenceArea } from './geofenceState';
 import { notifyGeofenceTransition } from './geofenceNotifications';
 
-export const GEOFENCE_TASK_NAME = 'pentungscore-geofence';
-export const GEOFENCE_IDENTIFIER = 'pentungscore-area';
+export const GEOFENCE_TASK_NAME = 'remiscore-geofence';
+export const GEOFENCE_IDENTIFIER = 'remiscore-area';
 
 const POSITION_TIMEOUT_MS = 6000;
 const LAST_KNOWN_TIMEOUT_MS = 3000;
