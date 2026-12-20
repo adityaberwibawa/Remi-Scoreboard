@@ -23,7 +23,7 @@ insert into public.session_templates
   (name, description, status, min_players, target_score_enabled, target_score)
 select name, description, status, min_players, target_score_enabled, target_score
 from (values
-  ('Remi Santai', 'Template sesi santai 4 pemain, cocok untuk mabar keluarga.', 'active', 4, false, 1000),
-  ('Remi Compe', 'Template sesi kompetitif dengan target skor 500.', 'active', 2, false, 500)
+  ('Remi Santai', 'Template sesi santai 4 pemain, cocok untuk mabar keluarga.', 'active', 4, false, 0),
+  ('Remi Compe', 'Template sesi kompetitif dengan target skor 500.', 'active', 2, true, 500)
 ) as seeds(name, description, status, min_players, target_score_enabled, target_score)
 where not exists (select 1 from public.session_templates);
