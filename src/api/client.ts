@@ -1,16 +1,7 @@
 /**
- * Task 02 — Connect to REST API (Week 4).
- * Mengambil data dari REST API memakai Fetch API bawaan (tanpa dependensi baru),
- * lalu `response.json()` + mapping DTO → data model aplikasi.
- *
- * Base URL backend diambil dari env build-time `EXPO_PUBLIC_API_URL`
- * (mis. "https://remi-scoreboard-backend.vercel.app"). Tanpa env itu,
- * pemanggil otomatis memakai mock lokal.
- *
- * Offline-first: hasil terakhir disimpan di SQLite; bila jaringan gagal,
- * cache dipakai supaya bagian template tetap tampil. Cache hanya dipakai untuk
- * gangguan sementara — error 4xx tetap dilaporkan agar konfigurasi/data salah
- * tidak tersembunyi.
+ * Mengambil template dari REST API tanpa dependensi baru.
+ * Tanpa env base URL, pemanggil otomatis memakai mock lokal.
+ * Offline-first: cache SQLite dipakai saat jaringan gagal; error 4xx tetap dilaporkan.
  */
 import { readTemplateCache, writeTemplateCache } from '../db';
 import { mapServerTemplateList } from './dto';

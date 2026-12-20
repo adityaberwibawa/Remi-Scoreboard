@@ -231,8 +231,7 @@ export function useGeofence(current: GeoPoint | null) {
       longitude: current.longitude,
       occurredAt: new Date().toISOString(),
     };
-    // Task 03 — guard unmount: rantai async tidak boleh setState setelah
-    // pengguna meninggalkan layar (menyebabkan warning / kebocoran memori).
+    // Hindari setState setelah unmount ketika pencatatan event geofence selesai.
     let alive = true;
     void recordGeofenceTransition({
       zoneSignature: signature,

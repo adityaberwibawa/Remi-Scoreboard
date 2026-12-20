@@ -3,9 +3,8 @@ import { remainingLockoutMs } from '../auth/pin';
 
 /**
  * Sisa waktu kunci (ms) yang diperbarui tiap 500 ms selama lockout aktif.
- *
- * Interval berhenti sendiri begitu lockout habis (Task 03) agar tidak ada
- * timer yang terus berjalan selama layar unlock terbuka.
+ * Interval berhenti sendiri begitu lockout habis agar tidak ada timer
+ * yang terus berjalan selama layar unlock terbuka.
  */
 export function useLockoutCountdown(lockUntil: number | null, initialNow: number): number {
   const [now, setNow] = useState(initialNow);
