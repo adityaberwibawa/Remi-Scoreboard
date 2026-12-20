@@ -1,7 +1,7 @@
 import { memo, useMemo } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { MaterialIcons } from '@expo/vector-icons';
-import { Colors, FontFamily, Radius, Soft } from '../theme';
+import { Colors, FontFamily, MIN_TOUCH, PressedStyle, Radius, Soft } from '../theme';
 import { formatDateId, ranking } from '../scoring';
 import { playerName, useStore } from '../store';
 import type { GameSession } from '../types';
@@ -28,81 +28,83 @@ export const SessionCard = memo(function SessionCard({ session, onOpen, onDelete
       : `${session.rounds.length} ronde selesai`;
 
   return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={`${session.title}. Remi ${activeCount} pemain. ${formatDateId(session.createdAt)}. ${statusLabel}. ${
-        winner ? `Pemenang ${winner.name}.` : lead ? `Pemimpin sementara ${lead.name}.` : ''
-      }`}
-      accessibilityHint="Ketuk untuk membuka sesi ini"
-      onPress={onOpen}
-      style={styles.card}>
-      <View style={styles.head}>
-        <View style={styles.headText}>
-          <View style={styles.titleRow}>
-            <Text style={styles.title} numberOfLines={1}>
-              {session.title}
-            </Text>
-            <View style={styles.mode}>
-              <Text style={styles.modeText}>Remi {activeCount} Pemain</Text>
+    <View style={styles.card}>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={`${session.title}. Remi ${activeCount} pemain. ${formatDateId(session.createdAt)}. ${statusLabel}. ${
+          winner ? `Pemenang ${winner.name}.` : lead ? `Pemimpin sementara ${lead.name}.` : ''
+        }`}
+        accessibilityHint="Ketuk untuk membuka sesi ini"
+        onPress={onOpen}
+        style={({ pressed }) => [styles.openArea, pressed && PressedStyle]}>
+        <View style={styles.head}>
+          <View style={[styles.headText, onDelete && styles.headTextWithDelete]}>
+            <View style={styles.titleRow}>
+              <Text style={styles.title} numberOfLines={1}>
+                {session.title}
+              </Text>
+              <View style={styles.mode}>
+                <Text style={styles.modeText}>Remi {activeCount} Pemain</Text>
+              </View>
+            </View>
+            <View style={styles.meta}>
+              <MaterialIcons name="calendar-today" size={14} color={Colors.muted} />
+              <Text style={styles.metaText}>{formatDateId(session.createdAt)}</Text>
+              <Text style={styles.dot}>•</Text>
+              <Text style={[styles.metaText, styles.metaAccent]}>{statusLabel}</Text>
             </View>
           </View>
-          <View style={styles.meta}>
-            <MaterialIcons name="calendar-today" size={14} color={Colors.muted} />
-            <Text style={styles.metaText}>{formatDateId(session.createdAt)}</Text>
-            <Text style={styles.dot}>•</Text>
-            <Text style={[styles.metaText, styles.metaAccent]}>{statusLabel}</Text>
-          </View>
         </View>
-        {onDelete ? (
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={`Hapus ${session.title}`}
-            accessibilityHint="Meminta konfirmasi sebelum menghapus"
-            onPress={onDelete}
-            hitSlop={8}
-            style={styles.delete}>
-            <MaterialIcons name="delete-outline" size={20} color={Colors.muted} />
-          </Pressable>
-        ) : null}
-      </View>
-      {winner ? (
-        <View
-          accessible
-          accessibilityLabel={`Pemenang ${winner.name}`}
-          style={styles.winner}>
-          <MaterialIcons name="emoji-events" size={16} color={Colors.gold} />
-          <Text style={styles.winnerText}>{winner.name} Menang</Text>
-        </View>
-      ) : session.status === 'ongoing' && lead ? (
-        <View accessible accessibilityLabel={`Pemimpin sementara ${lead.name}`} style={styles.live}>
-          <View style={styles.liveDot} />
-          <Text style={styles.liveText}>
-            {lead.name} memimpin ({ranks[0].total})
-          </Text>
-        </View>
-      ) : null}
-      <View style={styles.board}>
-        {ranks.slice(0, 4).map((entry) => (
+        {winner ? (
           <View
-            key={entry.playerId}
             accessible
-            accessibilityLabel={`${playerName(players, entry.playerId)}, peringkat ${
-              entry.rank
-            }, ${entry.total} poin`}
-            style={styles.cell}>
-            <View style={styles.cellLeft}>
-              <RankBadge rank={entry.rank} size={28} />
-              <Text style={styles.cellName} numberOfLines={1}>
-                {playerName(players, entry.playerId)}
+            accessibilityLabel={`Pemenang ${winner.name}`}
+            style={styles.winner}>
+            <MaterialIcons name="emoji-events" size={16} color={Colors.gold} />
+            <Text style={styles.winnerText}>{winner.name} Menang</Text>
+          </View>
+        ) : session.status === 'ongoing' && lead ? (
+          <View accessible accessibilityLabel={`Pemimpin sementara ${lead.name}`} style={styles.live}>
+            <View style={styles.liveDot} />
+            <Text style={styles.liveText}>
+              {lead.name} memimpin ({ranks[0].total})
+            </Text>
+          </View>
+        ) : null}
+        <View style={styles.board}>
+          {ranks.slice(0, 4).map((entry) => (
+            <View
+              key={entry.playerId}
+              accessible
+              accessibilityLabel={`${playerName(players, entry.playerId)}, peringkat ${
+                entry.rank
+              }, ${entry.total} poin`}
+              style={styles.cell}>
+              <View style={styles.cellLeft}>
+                <RankBadge rank={entry.rank} size={28} />
+                <Text style={styles.cellName} numberOfLines={1}>
+                  {playerName(players, entry.playerId)}
+                </Text>
+              </View>
+              <Text style={[styles.cellScore, entry.rank === 1 && styles.cellScoreFirst]}>
+                {entry.total}
               </Text>
             </View>
-            <Text style={[styles.cellScore, entry.rank === 1 && styles.cellScoreFirst]}>
-              {entry.total}
-            </Text>
-          </View>
-        ))}
-      </View>
-    </Pressable>
+          ))}
+        </View>
+      </Pressable>
+      {onDelete ? (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={`Hapus ${session.title}`}
+          accessibilityHint="Meminta konfirmasi sebelum menghapus"
+          onPress={onDelete}
+          hitSlop={8}
+          style={({ pressed }) => [styles.delete, pressed && PressedStyle]}>
+          <MaterialIcons name="delete-outline" size={20} color={Colors.muted} />
+        </Pressable>
+      ) : null}
+    </View>
   );
 });
 
@@ -112,11 +114,12 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: Colors.border,
     borderRadius: Radius.lg,
-    padding: 16,
-    gap: 12,
+    position: 'relative',
   },
+  openArea: { padding: 16, gap: 12 },
   head: { flexDirection: 'row', alignItems: 'flex-start', gap: 8 },
   headText: { flex: 1, gap: 4 },
+  headTextWithDelete: { paddingRight: 44 },
   titleRow: { flexDirection: 'row', alignItems: 'center', gap: 8, flexWrap: 'wrap' },
   title: { color: Colors.ink, fontFamily: FontFamily.display, fontSize: 18, flexShrink: 1 },
   mode: {
@@ -131,8 +134,11 @@ const styles = StyleSheet.create({
   metaAccent: { color: Colors.accent },
   dot: { color: Colors.muted },
   delete: {
-    width: 44,
-    height: 44,
+    position: 'absolute',
+    top: 8,
+    right: 8,
+    width: MIN_TOUCH,
+    height: MIN_TOUCH,
     alignItems: 'center',
     justifyContent: 'center',
     borderRadius: 12,

@@ -1,6 +1,6 @@
 import { Linking, Pressable, StyleSheet, Text, View } from 'react-native';
 import { MaterialIcons } from '@expo/vector-icons';
-import { Colors, FontFamily, Radius } from '../theme';
+import { Colors, FontFamily, PressedStyle, Radius } from '../theme';
 import type { GeoPoint } from '../location/geo';
 
 interface Props {
@@ -41,7 +41,11 @@ export function LocationMap({ current, center, radius }: Props) {
         dari lokasi saat ini.
       </Text>
       {point ? (
-        <Pressable accessibilityRole="link" accessibilityLabel="Buka lokasi di OpenStreetMap" onPress={openMap} style={styles.link}>
+        <Pressable
+          accessibilityRole="link"
+          accessibilityLabel="Buka lokasi di OpenStreetMap"
+          onPress={openMap}
+          style={({ pressed }) => [styles.link, pressed && PressedStyle]}>
           <MaterialIcons name="open-in-new" size={16} color={Colors.accent} />
           <Text style={styles.linkText}>Buka di OpenStreetMap</Text>
         </Pressable>

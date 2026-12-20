@@ -1,5 +1,5 @@
 import { useCallback, useMemo, useState } from 'react';
-import { FlatList, StyleSheet, TextInput, View } from 'react-native';
+import { ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import { router, useFocusEffect } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AppHeader } from '../../components/AppHeader';
@@ -32,14 +32,6 @@ export default function SavedScreen() {
     }, [loadAll]),
   );
 
-  const confirmDelete = async () => {
-    if (!deleting) return;
-    const id = deleting.id;
-    setDeleting(null);
-    const error = await deleteSession(id);
-    if (error) setActionError(error);
-  };
-
   const counts = useMemo(
     () => ({
       all: sessions.length,
@@ -61,20 +53,13 @@ export default function SavedScreen() {
     });
   }, [sessions, filter, query, players]);
 
-  // Callback stabil agar FlatList tidak membuat ulang closure tiap render
-  // dan SessionCard (memo) tidak ikut re-render saat state layar berubah.
-  const renderItem = useCallback(
-    ({ item }: { item: GameSession }) => (
-      <View style={Common.content}>
-        <SessionCard
-          session={item}
-          onOpen={() => router.push(`/game/${item.id}`)}
-          onDelete={() => setDeleting(item)}
-        />
-      </View>
-    ),
-    [],
-  );
+  const confirmDelete = async () => {
+    if (!deleting) return;
+    const id = deleting.id;
+    setDeleting(null);
+    const error = await deleteSession(id);
+    if (error) setActionError(error);
+  };
 
   return (
     <View style={Common.screen}>
@@ -92,40 +77,32 @@ export default function SavedScreen() {
           style={styles.banner}
         />
       ) : null}
-      <View style={styles.searchWrap}>
-        <View style={Common.content}>
-          <TextInput
-            accessibilityRole="search"
-            accessibilityLabel="Cari sesi game atau pemain"
-            value={query}
-            onChangeText={setQuery}
-            placeholder="Cari sesi game atau pemain…"
-            placeholderTextColor={Colors.muted}
-            returnKeyType="search"
-            style={styles.search}
-          />
-          <FilterTabs<Filter>
-            label="Filter status sesi"
-            value={filter}
-            onChange={setFilter}
-            options={[
-              { value: 'all', label: 'Semua', count: counts.all },
-              { value: 'completed', label: 'Selesai', count: counts.completed },
-              { value: 'ongoing', label: 'Berjalan', count: counts.ongoing },
-            ]}
-          />
-        </View>
-      </View>
-      <FlatList
-        data={filtered}
-        keyExtractor={(s) => s.id}
-        renderItem={renderItem}
-        initialNumToRender={8}
-        maxToRenderPerBatch={8}
-        windowSize={7}
-        removeClippedSubviews
-        contentContainerStyle={[styles.list, { paddingBottom: insets.bottom + 24 }]}
-        ListEmptyComponent={
+      <ScrollView
+        style={styles.scroll}
+        contentContainerStyle={[styles.scrollInner, { paddingBottom: insets.bottom + 24 }]}
+        keyboardShouldPersistTaps="handled"
+        showsVerticalScrollIndicator={false}>
+        <TextInput
+          accessibilityRole="search"
+          accessibilityLabel="Cari sesi game atau pemain"
+          value={query}
+          onChangeText={setQuery}
+          placeholder="Cari sesi game atau pemain…"
+          placeholderTextColor={Colors.muted}
+          returnKeyType="search"
+          style={styles.search}
+        />
+        <FilterTabs<Filter>
+          label="Filter status sesi"
+          value={filter}
+          onChange={setFilter}
+          options={[
+            { value: 'all', label: 'Semua', count: counts.all },
+            { value: 'completed', label: 'Selesai', count: counts.completed },
+            { value: 'ongoing', label: 'Berjalan', count: counts.ongoing },
+          ]}
+        />
+        {filtered.length === 0 ? (
           <EmptyState
             icon="history"
             title={query ? 'Tidak ketemu' : 'Belum ada game tersimpan'}
@@ -135,8 +112,17 @@ export default function SavedScreen() {
                 : 'Mulai permainan baru dari Home untuk mencatat skor.'
             }
           />
-        }
-      />
+        ) : (
+          filtered.map((item) => (
+            <SessionCard
+              key={item.id}
+              session={item}
+              onOpen={() => router.push(`/game/${item.id}`)}
+              onDelete={() => setDeleting(item)}
+            />
+          ))
+        )}
+      </ScrollView>
       <ConfirmSheet
         visible={deleting !== null}
         title="Hapus Sesi?"
@@ -151,18 +137,17 @@ export default function SavedScreen() {
 }
 
 const styles = StyleSheet.create({
-  searchWrap: { paddingHorizontal: 16, paddingTop: 12, gap: 10 },
+  scroll: { flex: 1 },
+  scrollInner: { paddingHorizontal: 16, paddingTop: 16, gap: 16 },
   search: {
     minHeight: MIN_TOUCH,
     backgroundColor: Colors.card,
     borderWidth: 1,
-    borderColor: Colors.border,
+    borderColor: Colors.controlBorder,
     borderRadius: Radius.md,
     color: Colors.ink,
     fontSize: 15,
     paddingHorizontal: 14,
-    marginBottom: 10,
   },
-  list: { paddingHorizontal: 16, paddingTop: 12, gap: 12 },
   banner: { marginHorizontal: 16, marginTop: 12 },
 });

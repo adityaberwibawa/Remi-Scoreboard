@@ -10,7 +10,7 @@ import { SessionCard } from '../../components/SessionCard';
 import { TemplateSection } from '../../components/TemplateSection';
 import { useSessionTemplates } from '../../api/useSessionTemplates';
 import type { SessionTemplate } from '../../api/dto';
-import { Colors, Common, FontFamily, MIN_TOUCH, Radius, Soft } from '../../theme';
+import { Colors, Common, FontFamily, MIN_TOUCH, PressedStyle, Radius, Soft } from '../../theme';
 import { useStore } from '../../store';
 import { useUserStore } from '../../userStore';
 
@@ -59,7 +59,7 @@ export default function HomeScreen() {
             accessibilityHint="Buka profil dan preferensi permainan"
             onPress={() => router.push('/settings')}
             hitSlop={8}
-            style={styles.gear}>
+            style={({ pressed }) => [styles.gear, pressed && PressedStyle]}>
             <MaterialIcons name="settings" size={22} color={Colors.ink} />
           </Pressable>
         }
@@ -70,7 +70,7 @@ export default function HomeScreen() {
         <View style={Common.content}>
           <View style={styles.greeting}>
             <View style={styles.flex}>
-              <Text style={styles.greetingTitle}>Halo, {displayName} 👋</Text>
+              <Text style={styles.greetingTitle}>Halo, {displayName}</Text>
               <Text style={styles.greetingSub}>
                 Buat permainan baru tanpa batas poin.
               </Text>
@@ -85,7 +85,7 @@ export default function HomeScreen() {
               accessibilityLabel="Mulai Permainan Baru"
               accessibilityHint="Buat sesi baru dan pilih 2 sampai 6 pemain"
               onPress={() => router.push('/create')}
-              style={styles.primaryCta}>
+              style={({ pressed }) => [styles.primaryCta, pressed && PressedStyle]}>
               <View style={styles.ctaIcon}>
                 <MaterialIcons name="add-circle" size={28} color={Colors.onAccent} />
               </View>
@@ -100,7 +100,7 @@ export default function HomeScreen() {
               accessibilityLabel="Kelola Pemain"
               accessibilityHint="Buka daftar pemain tetap, profil, dan avatar"
               onPress={() => router.push('/(tabs)/players')}
-              style={styles.secondaryCta}>
+              style={({ pressed }) => [styles.secondaryCta, pressed && PressedStyle]}>
               <View style={styles.ctaIconGhost}>
                 <MaterialIcons name="group" size={22} color={Colors.accent} />
               </View>
@@ -135,7 +135,7 @@ export default function HomeScreen() {
                 accessibilityRole="button"
                 accessibilityLabel="Lihat hasil detail sesi ini"
                 onPress={openOngoing}
-                style={styles.detailLink}>
+                style={({ pressed }) => [styles.detailLink, pressed && PressedStyle]}>
                 <Text style={styles.detailLinkText}>Lihat Hasil Detail Sesi Ini</Text>
                 <MaterialIcons name="trending-flat" size={18} color={Colors.accent} />
               </Pressable>
@@ -207,7 +207,7 @@ const styles = StyleSheet.create({
   secondaryCta: {
     backgroundColor: Colors.card,
     borderWidth: 1,
-    borderColor: Colors.border,
+    borderColor: Colors.controlBorder,
     borderRadius: Radius.lg,
     paddingHorizontal: 16,
     paddingVertical: 12,

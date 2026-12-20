@@ -45,14 +45,14 @@ export function ConfirmSheet({
       animationType="fade"
       onRequestClose={onCancel}
       accessibilityViewIsModal>
-      <Pressable
-        accessibilityLabel="Tutup dialog"
-        onPress={busy ? undefined : onCancel}
-        style={styles.overlay}>
+      <View style={styles.overlay}>
         <Pressable
-          accessibilityRole="alert"
-          accessibilityLabel={`${title}. ${message}`}
-          style={styles.sheet}>
+          accessibilityRole="button"
+          accessibilityLabel="Tutup dialog"
+          onPress={busy ? undefined : onCancel}
+          style={styles.backdrop}
+        />
+        <View style={styles.sheet}>
           <View style={styles.iconBox}>
             <MaterialIcons
               name={destructive ? 'warning' : 'help-outline'}
@@ -63,7 +63,9 @@ export function ConfirmSheet({
           <Text accessibilityRole="header" style={styles.title}>
             {title}
           </Text>
-          <Text style={styles.message}>{message}</Text>
+          <Text accessibilityRole="alert" style={styles.message}>
+            {message}
+          </Text>
           {children}
           <View style={styles.actions}>
             <View style={styles.action}>
@@ -80,8 +82,8 @@ export function ConfirmSheet({
               />
             </View>
           </View>
-        </Pressable>
-      </Pressable>
+        </View>
+      </View>
     </Modal>
   );
 }
@@ -93,6 +95,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     padding: 24,
   },
+  backdrop: { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0 },
   sheet: {
     backgroundColor: Colors.card,
     borderWidth: 1,

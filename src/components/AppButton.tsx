@@ -74,7 +74,7 @@ const styles = StyleSheet.create({
   ghost: {
     backgroundColor: Colors.raised,
     borderWidth: 1,
-    borderColor: Colors.border,
+    borderColor: Colors.controlBorder,
   },
   danger: { backgroundColor: Colors.danger },
   disabled: { backgroundColor: Colors.raised, opacity: 0.6 },

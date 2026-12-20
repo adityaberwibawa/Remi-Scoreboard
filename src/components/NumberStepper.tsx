@@ -1,6 +1,6 @@
 import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { MaterialIcons } from '@expo/vector-icons';
-import { Colors, FontFamily, MIN_TOUCH, Radius } from '../theme';
+import { Colors, FontFamily, MIN_TOUCH, PressedStyle, Radius } from '../theme';
 
 interface Props {
   label: string;
@@ -28,7 +28,7 @@ export function NumberStepper({ label, value, onChange, step = 5, hint }: Props)
           accessibilityRole="button"
           accessibilityLabel={`Kurangi skor ${label} ${step} poin`}
           onPress={() => adjust(-step)}
-          style={styles.stepBtn}>
+          style={({ pressed }) => [styles.stepBtn, pressed && PressedStyle]}>
           <MaterialIcons name="remove" size={20} color={Colors.ink} />
         </Pressable>
         <TextInput
@@ -45,7 +45,7 @@ export function NumberStepper({ label, value, onChange, step = 5, hint }: Props)
           accessibilityRole="button"
           accessibilityLabel={`Tambah skor ${label} ${step} poin`}
           onPress={() => adjust(step)}
-          style={styles.stepBtn}>
+          style={({ pressed }) => [styles.stepBtn, pressed && PressedStyle]}>
           <MaterialIcons name="add" size={20} color={Colors.ink} />
         </Pressable>
       </View>
@@ -61,7 +61,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     backgroundColor: Colors.raised,
     borderWidth: 1,
-    borderColor: Colors.border,
+    borderColor: Colors.controlBorder,
     borderRadius: Radius.md,
   },
   stepBtn: {

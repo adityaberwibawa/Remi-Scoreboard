@@ -6,15 +6,20 @@ export const Colors = {
   card: '#1A1F22',
   raised: '#232A2E',
   border: '#2C353A',
+  /** Batas input/kontrol interaktif: minimal 3:1 terhadap base, card, dan raised. */
+  controlBorder: '#6B7680',
   ink: '#F2F4F3',
   muted: '#9AA5AD',
   accent: '#34D399',
   onAccent: '#052E22',
   gold: '#F5C842',
   danger: '#F87171',
-  rank: '#6B7680',
+  rank: '#5F6A73',
   coal: '#101415',
 } as const;
+
+/** Umpan balik tekan bersama untuk Pressable. */
+export const PressedStyle = { opacity: 0.7 } as const;
 
 export const Soft = {
   accentSoft: 'rgba(52, 211, 153, 0.12)',
@@ -53,6 +58,7 @@ export const Common = StyleSheet.create({
     width: '100%',
     maxWidth: MAX_CONTENT_WIDTH,
     alignSelf: 'center',
+    gap: 16,
   },
   card: {
     backgroundColor: Colors.card,
