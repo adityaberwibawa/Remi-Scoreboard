@@ -20,7 +20,6 @@ export default function HomeScreen() {
   const sessions = useStore((s) => s.sessions);
   const loadAll = useStore((s) => s.loadAll);
   const displayName = useUserStore((s) => s.displayName);
-  const defaultTargetScore = useUserStore((s) => s.defaultTargetScore);
   const { templates, loading, refreshing, error, source, cachedAt, retry } = useSessionTemplates();
   const ongoing = sessions.find((s) => s.status === 'ongoing');
   const ongoingId = ongoing?.id;
@@ -73,7 +72,7 @@ export default function HomeScreen() {
             <View style={styles.flex}>
               <Text style={styles.greetingTitle}>Halo, {displayName} 👋</Text>
               <Text style={styles.greetingSub}>
-                Target skor bawaan {defaultTargetScore} poin untuk permainan baru
+                Buat permainan baru tanpa batas poin.
               </Text>
             </View>
             <View style={styles.greetingIcon}>

@@ -110,7 +110,7 @@ export default function CreateScreen() {
   const templateMinPlayers = Number.isFinite(parsedMin)
     ? Math.min(MAX_PLAYERS, Math.max(MIN_PLAYERS, parsedMin))
     : MIN_PLAYERS;
-  const defaultTargetEnabled = params.targetEnabled !== '0';
+  const defaultTargetEnabled = params.targetEnabled === '1';
   const userDefaultTarget = useUserStore((s) => s.defaultTargetScore);
   const parsedTarget = Number.parseInt(String(params.targetScore ?? ''), 10);
   const defaultTarget =
