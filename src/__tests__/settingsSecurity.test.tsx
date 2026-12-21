@@ -70,6 +70,19 @@ jest.mock('../notifications/store', () => ({
     selector(mockNotificationState),
 }));
 
+const mockWeekly = {
+  supported: true,
+  enabled: false,
+  setEnabled: jest.fn(async (_enabled: boolean) => undefined),
+};
+jest.mock('../notifications/weeklyReminder', () => ({
+  WEEKLY_REMINDER_HOUR: 19,
+  WEEKLY_REMINDER_MINUTE: 0,
+  isWeeklyReminderSupported: () => mockWeekly.supported,
+  getWeeklyReminderEnabledAsync: jest.fn(async () => mockWeekly.enabled),
+  setWeeklyReminderEnabledAsync: (enabled: boolean) => mockWeekly.setEnabled(enabled),
+}));
+
 const mockRouter = jest.mocked(router);
 
 beforeEach(() => {
@@ -79,6 +92,9 @@ beforeEach(() => {
   mockAuthState.biometricEnabled = false;
   mockAuthState.setBioEnabled.mockResolvedValue(undefined);
   mockAuthState.resetAppAuth.mockResolvedValue(undefined);
+  mockWeekly.supported = true;
+  mockWeekly.enabled = false;
+  mockWeekly.setEnabled.mockResolvedValue(undefined);
 });
 
 describe('Kartu Keamanan di Pengaturan', () => {
@@ -141,5 +157,40 @@ describe('Kartu Keamanan di Pengaturan', () => {
     expect(screen.getByText('Perangkat ini tidak mendukung biometrik.')).toBeTruthy();
     const toggle = screen.getByLabelText('Aktifkan biometrik');
     expect(toggle.props.disabled).toBe(true);
+  });
+});
+
+describe('Pengingat Malam Minggu di Pengaturan', () => {
+  it('mengaktifkan pengingat lewat switch', async () => {
+    await render(<SettingsScreen />);
+
+    const toggle = screen.getByLabelText('Aktifkan pengingat Malam Minggu');
+    expect(toggle.props.value).toBe(false);
+
+    await fireEvent(toggle, 'valueChange', true);
+
+    await waitFor(() => expect(mockWeekly.setEnabled).toHaveBeenCalledWith(true));
+    await waitFor(() =>
+      expect(screen.getByText(/Pengingat Malam Minggu aktif/)).toBeTruthy(),
+    );
+  });
+
+  it('menampilkan error bila izin notifikasi ditolak', async () => {
+    mockWeekly.setEnabled.mockRejectedValue(
+      new Error('Izin notifikasi ditolak. Aktifkan dari pengaturan perangkat.'),
+    );
+    await render(<SettingsScreen />);
+
+    await fireEvent(
+      screen.getByLabelText('Aktifkan pengingat Malam Minggu'),
+      'valueChange',
+      true,
+    );
+
+    await waitFor(() =>
+      expect(
+        screen.getByText('Izin notifikasi ditolak. Aktifkan dari pengaturan perangkat.'),
+      ).toBeTruthy(),
+    );
   });
 });
