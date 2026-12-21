@@ -22,7 +22,8 @@ import { StatusBar } from 'expo-status-bar';
 import { Colors, FontFamily, Radius } from '../theme';
 import { useStore } from '../store';
 import { useAuth } from '../auth/useAuth';
-import { AuthProvider, useAuthSession } from '../auth/AuthContext';
+import { AuthProvider } from '../auth/AuthContext';
+import { resolvePinRedirect } from '../auth/routeGuard';
 import { AppButton } from '../components/AppButton';
 import { NetworkBanner } from '../components/NetworkBanner';
 import { StatusBanner } from '../components/StatusBanner';
@@ -86,8 +87,6 @@ function RootNavigator() {
   const locked = useAuth((s) => s.locked);
   const markBackground = useAuth((s) => s.markBackground);
   const checkAutoLock = useAuth((s) => s.checkAutoLock);
-  const { configured, status: sessionStatus } = useAuthSession();
-  const sessionLoading = configured && sessionStatus === 'loading';
   // Banner lifecycle: tampil saat kembali dari background, hilang otomatis.
   const [lifecycleNotice, setLifecycleNotice] = useState<string | null>(null);
   const backgroundedAtRef = useRef<number | null>(null);
@@ -135,44 +134,12 @@ function RootNavigator() {
   }, [markBackground, checkAutoLock, loadAll]);
 
   useEffect(() => {
-    if (!authReady || !ready || !navReady || loadError || sessionLoading) return;
-    const [group, screen] = segKey.split('/');
+    if (!authReady || !ready || !navReady || loadError) return;
+    const target = resolvePinRedirect(segKey.split('/'), { hasPin, locked });
+    if (target) router.replace(target);
+  }, [authReady, ready, navReady, loadError, hasPin, locked, segKey]);
 
-    // Lapis 1 — sesi Supabase: wajib masuk untuk seluruh aplikasi.
-    // Dilewati bila env Supabase belum dikonfigurasi (mode lokal).
-    if (configured) {
-      if (sessionStatus === 'signedOut') {
-        if (group !== '(public)') router.replace('/sign-in');
-        return;
-      }
-      if (group === '(public)') {
-        router.replace('/(tabs)');
-        return;
-      }
-    }
-
-    // Lapis 2 — kunci PIN perangkat, berlaku setelah sesi akun terverifikasi.
-    if (!hasPin) {
-      if (screen !== 'setup') router.replace('/(auth)/setup');
-    } else if (locked) {
-      if (screen !== 'unlock') router.replace('/(auth)/unlock');
-    } else if (group === '(auth)') {
-      router.replace('/(tabs)');
-    }
-  }, [
-    authReady,
-    ready,
-    navReady,
-    loadError,
-    sessionLoading,
-    configured,
-    sessionStatus,
-    hasPin,
-    locked,
-    segKey,
-  ]);
-
-  // Didaftarkan setelah guard agar redirect login/PIN menang lebih dulu,
+  // Didaftarkan setelah guard agar redirect kunci PIN menang lebih dulu,
   // lalu route dari notifikasi diterapkan setelah state benar-benar siap.
   usePushRegistration();
   useNotificationBridge({
@@ -180,20 +147,17 @@ function RootNavigator() {
     loadError,
     authReady,
     navReady: Boolean(navReady),
-    sessionLoading,
-    configured,
-    signedIn: sessionStatus === 'signedIn',
     hasPin,
     locked,
   });
 
   useEffect(() => {
-    if ((fontsLoaded || fontError) && ready && authReady && !sessionLoading) {
+    if ((fontsLoaded || fontError) && ready && authReady) {
       SplashScreen.hideAsync().catch(() => undefined);
     }
-  }, [fontsLoaded, fontError, ready, authReady, sessionLoading]);
+  }, [fontsLoaded, fontError, ready, authReady]);
 
-  if ((!fontsLoaded && !fontError) || !ready || !authReady || sessionLoading) {
+  if ((!fontsLoaded && !fontError) || !ready || !authReady) {
     return (
       <View style={styles.loading}>
         <ActivityIndicator

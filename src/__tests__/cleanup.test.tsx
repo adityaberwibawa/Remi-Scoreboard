@@ -97,6 +97,7 @@ describe('useReverseGeocode', () => {
 
 describe('useNotificationBridge', () => {
   beforeEach(() => {
+    jest.clearAllMocks();
     jest.useFakeTimers();
     useNotificationStore.setState({ pendingRoute: null, lastNotification: null });
   });
@@ -117,9 +118,6 @@ describe('useNotificationBridge', () => {
       loadError: null,
       authReady: true,
       navReady: true,
-      sessionLoading: false,
-      configured: true,
-      signedIn: true,
       hasPin: false,
       locked: false,
     };
@@ -139,6 +137,28 @@ describe('useNotificationBridge', () => {
       .results[0]?.value as unknown as { remove: jest.Mock };
     expect(received.remove).toHaveBeenCalledTimes(1);
     expect(response.remove).toHaveBeenCalledTimes(1);
+  });
+
+  it('menahan target notifikasi saat PIN terkunci lalu meneruskannya setelah terbuka', async () => {
+    useNotificationStore.setState({ pendingRoute: '/game/abc' });
+    const base = {
+      ready: true,
+      loadError: null,
+      authReady: true,
+      navReady: true,
+      hasPin: true,
+      locked: true,
+    };
+    const { rerender } = await renderHook(
+      (props: typeof base) => useNotificationBridge(props),
+      { initialProps: base },
+    );
+
+    expect(router.push).not.toHaveBeenCalled();
+
+    await rerender({ ...base, locked: false });
+
+    expect(router.push).toHaveBeenCalledWith('/game/abc');
   });
 });
 
