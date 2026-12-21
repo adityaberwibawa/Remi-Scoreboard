@@ -33,7 +33,7 @@ const snapshot = await api.pullSnapshot();
 await api.pushSnapshot(players, sessions);
 ```
 
-Layar masuk/daftar ada di `src/app/(public)/sign-in.tsx` dan route guard di `src/app/_layout.tsx` mewajibkan sesi Supabase untuk seluruh aplikasi. PIN/biometrik tetap mengunci aplikasi secara lokal dan tidak dikirim ke server.
+Layar masuk/daftar ada di `src/app/(public)/sign-in.tsx`, dibuka dari tab **Akun** (`src/app/(tabs)/account.tsx`), dan bersifat opsional: aplikasi bisa dipakai tanpa akun, sedangkan akun hanya diperlukan untuk cadangan cloud dan notifikasi. PIN/biometrik juga opsional dan diatur di Pengaturan (`src/app/settings.tsx`). Route guard di `src/app/_layout.tsx` hanya mengunci aplikasi saat PIN aktif dan terkunci; PIN/biometrik tersimpan lokal di perangkat dan tidak dikirim ke server.
 
 ## Notifikasi push
 
