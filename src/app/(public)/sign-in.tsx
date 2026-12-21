@@ -19,7 +19,15 @@ import { Colors, Common, FontFamily, MIN_TOUCH, PressedStyle, Radius } from '../
 
 type Mode = 'login' | 'register';
 
-/** Layar masuk/daftar — satu-satunya titik masuk sebelum aplikasi terbuka. */
+function returnToAccount(): void {
+  if (router.canGoBack()) {
+    router.back();
+  } else {
+    router.replace('/(tabs)/account');
+  }
+}
+
+/** Layar masuk/daftar opsional untuk cadangan cloud; bukan gerbang aplikasi. */
 export default function SignInScreen() {
   const { configured, signIn, signUp } = useAuthSession();
   const network = useNetworkStatus();
@@ -61,17 +69,18 @@ export default function SignInScreen() {
     setNotice(null);
     try {
       if (mode === 'login') {
-        // Sesi terbentuk → guard di root layout mengalihkan ke /(tabs).
         await signIn(cleanEmail, password);
         setPassword('');
+        returnToAccount();
       } else {
         const needsVerification = await signUp(cleanName, cleanEmail, password);
         setPassword('');
         if (needsVerification) {
           setMode('login');
           setNotice('Email verifikasi sudah dikirim. Buka tautannya, lalu masuk.');
+        } else {
+          returnToAccount();
         }
-        // Tanpa verifikasi email, sesi langsung terbentuk → guard mengalihkan.
       }
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Gagal memproses. Coba lagi.');
@@ -83,7 +92,7 @@ export default function SignInScreen() {
   if (!configured) {
     return (
       <View style={Common.screen}>
-        <AppHeader title="Masuk" subtitle="Akun untuk cadangan cloud" />
+        <AppHeader title="Masuk" subtitle="Akun untuk cadangan cloud" showBack />
         <View style={[Common.content, styles.body]}>
           <View style={styles.card}>
             <Text accessibilityRole="header" style={styles.cardTitle}>
@@ -92,13 +101,9 @@ export default function SignInScreen() {
             <Text style={styles.mutedText}>
               Build ini tidak memiliki konfigurasi Supabase. Atur
               EXPO_PUBLIC_SUPABASE_URL dan EXPO_PUBLIC_SUPABASE_ANON_KEY saat membangun
-              aplikasi untuk mengaktifkan masuk, daftar, dan cadangan cloud.
+              aplikasi untuk mengaktifkan masuk, daftar, dan cadangan cloud. Aplikasi tetap
+              bisa dipakai tanpa akun.
             </Text>
-            <AppButton
-              label="Lanjut Tanpa Akun"
-              variant="ghost"
-              onPress={() => router.replace('/(tabs)')}
-            />
           </View>
         </View>
       </View>
@@ -107,7 +112,7 @@ export default function SignInScreen() {
 
   return (
     <View style={Common.screen}>
-      <AppHeader title="Masuk" subtitle="Akun untuk cadangan cloud pemain & sesi" />
+      <AppHeader title="Masuk" subtitle="Akun untuk cadangan cloud pemain & sesi" showBack />
       <KeyboardAvoidingView
         style={styles.flex}
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}>

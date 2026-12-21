@@ -13,7 +13,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { DEFAULT_BASE_URL } from '../../api/client';
 import { apiErrorMessage } from '../../api/errors';
 import { AccountApi } from '../../auth/accountApi';
-import { useAuthSession } from '../../auth/AuthContext';
+import { getDisplayName, useAuthSession } from '../../auth/AuthContext';
 import { AppButton } from '../../components/AppButton';
 import { AppHeader } from '../../components/AppHeader';
 import { ConfirmSheet } from '../../components/ConfirmSheet';
@@ -70,6 +70,9 @@ export default function AccountScreen() {
 
   const busy = busyAction !== null;
   const signedIn = configured && status === 'signedIn' && user !== null;
+  const accountName = getDisplayName(user);
+  const accountEmail = user?.email ?? '';
+  const showEmailLine = accountEmail.length > 0 && accountEmail !== accountName;
 
   const doLogout = async () => {
     setBusyAction('logout');
@@ -82,7 +85,7 @@ export default function AccountScreen() {
         await unregisterPushForCurrentUser(pushStatus.deviceId);
       }
       await signOut();
-      // Sesi berakhir → guard root mengalihkan ke layar masuk.
+      setNotice('Kamu sudah keluar. Data lokal tetap tersimpan di perangkat ini.');
     } catch (e) {
       setError(apiErrorMessage(e, 'Gagal keluar. Coba lagi.'));
     } finally {
@@ -181,7 +184,7 @@ export default function AccountScreen() {
             {offline ? (
               <StatusBanner
                 tone="offline"
-                text="Kamu sedang offline. Data lokal tetap aman; keluar dan cadangan cloud butuh internet."
+                text="Kamu sedang offline. Data lokal tetap aman; cadangkan dan pulihkan butuh internet."
                 style={styles.banner}
               />
             ) : null}
@@ -205,17 +208,24 @@ export default function AccountScreen() {
                   aplikasi untuk mengaktifkan akun dan cadangan cloud.
                 </Text>
               </View>
+            ) : status === 'loading' ? (
+              <View style={styles.card}>
+                <Text accessibilityRole="header" style={styles.cardTitle}>
+                  Memeriksa sesi akun…
+                </Text>
+              </View>
             ) : !signedIn ? (
               <View style={styles.card}>
                 <Text accessibilityRole="header" style={styles.cardTitle}>
-                  Belum masuk
+                  Cadangan Cloud
                 </Text>
                 <Text style={styles.mutedText}>
-                  Masuk ke akun untuk mencadangkan dan memulihkan data pemain serta sesi.
+                  Aplikasi tetap bisa dipakai tanpa akun. Masuk atau daftar untuk mencadangkan
+                  dan memulihkan data pemain serta sesi.
                 </Text>
                 <AppButton
-                  label="Ke Layar Masuk"
-                  onPress={() => router.replace('/sign-in')}
+                  label="Masuk atau Daftar"
+                  onPress={() => router.push('/sign-in')}
                 />
               </View>
             ) : (
@@ -224,6 +234,12 @@ export default function AccountScreen() {
                   <Text accessibilityRole="header" style={styles.cardTitle}>
                     Cadangan Cloud
                   </Text>
+                  <View style={styles.accountBlock}>
+                    <Text style={styles.accountName}>{accountName}</Text>
+                    {showEmailLine ? (
+                      <Text style={styles.mutedText}>{accountEmail}</Text>
+                    ) : null}
+                  </View>
                   <Text style={styles.mutedText}>
                     Data lokal: {players.length} pemain, {sessions.length} sesi.
                     {lastSynced ? ` Terakhir disinkronkan ${formatDate(lastSynced)}.` : ''}
@@ -280,7 +296,7 @@ export default function AccountScreen() {
               <View style={styles.infoRow}>
                 <MaterialIcons name="lock" size={18} color={Colors.muted} />
                 <Text style={styles.infoText}>
-                  PIN aplikasi tetap tersimpan lokal di perangkat ini dan tidak dikirim ke server.
+                  PIN dan biometrik bersifat opsional dan tersimpan lokal di perangkat ini.
                 </Text>
               </View>
             </View>
@@ -352,6 +368,8 @@ const styles = StyleSheet.create({
     gap: 12,
   },
   cardTitle: { color: Colors.ink, fontFamily: FontFamily.display, fontSize: 16 },
+  accountBlock: { gap: 2 },
+  accountName: { color: Colors.ink, fontFamily: FontFamily.bodySemi, fontSize: 14 },
   mutedText: { color: Colors.muted, fontFamily: FontFamily.body, fontSize: 13, lineHeight: 19 },
   banner: {},
   infoCard: {
