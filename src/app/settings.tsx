@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
   Pressable,
   ScrollView,
@@ -27,6 +27,13 @@ import {
   sendTestPushNotification,
 } from '../notifications/registration';
 import { useNotificationStore, type PushStatus } from '../notifications/store';
+import {
+  WEEKLY_REMINDER_HOUR,
+  WEEKLY_REMINDER_MINUTE,
+  getWeeklyReminderEnabledAsync,
+  isWeeklyReminderSupported,
+  setWeeklyReminderEnabledAsync,
+} from '../notifications/weeklyReminder';
 
 type BusyAction = 'push' | 'testPush' | null;
 
@@ -102,8 +109,45 @@ export default function SettingsScreen() {
   const [notice, setNotice] = useState<string | null>(null);
   const [confirmRemovePin, setConfirmRemovePin] = useState(false);
   const [bioBusy, setBioBusy] = useState(false);
+  const [weeklyEnabled, setWeeklyEnabled] = useState(false);
+  const [weeklyBusy, setWeeklyBusy] = useState(false);
 
   const busy = busyAction !== null;
+  const weeklySupported = isWeeklyReminderSupported();
+  const weeklyTime = `${WEEKLY_REMINDER_HOUR}.${String(WEEKLY_REMINDER_MINUTE).padStart(2, '0')}`;
+
+  useEffect(() => {
+    if (!weeklySupported) return;
+    let alive = true;
+    getWeeklyReminderEnabledAsync()
+      .then((enabled) => {
+        if (alive) setWeeklyEnabled(enabled);
+      })
+      .catch(() => undefined);
+    return () => {
+      alive = false;
+    };
+  }, [weeklySupported]);
+
+  const doToggleWeekly = async (enabled: boolean) => {
+    if (weeklyBusy) return;
+    setWeeklyBusy(true);
+    setError(null);
+    setNotice(null);
+    try {
+      await setWeeklyReminderEnabledAsync(enabled);
+      setWeeklyEnabled(enabled);
+      setNotice(
+        enabled
+          ? `Pengingat Malam Minggu aktif. Notif dikirim tiap Sabtu pukul ${weeklyTime}.`
+          : 'Pengingat Malam Minggu dimatikan.',
+      );
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Gagal mengubah pengingat Malam Minggu.');
+    } finally {
+      setWeeklyBusy(false);
+    }
+  };
 
   const doToggleBio = async (enabled: boolean) => {
     if (bioBusy) return;
@@ -384,6 +428,24 @@ export default function SettingsScreen() {
               }
               onPress={doSendTestPush}
             />
+            <View style={styles.bioRow}>
+              <View style={styles.flex}>
+                <Text style={styles.bioTitle}>Pengingat Malam Minggu</Text>
+                <Text style={styles.hint}>
+                  {weeklySupported
+                    ? `Notif tiap Sabtu pukul ${weeklyTime} untuk nongkrong dan main kartu.`
+                    : 'Pengingat lokal hanya tersedia di aplikasi mobile.'}
+                </Text>
+              </View>
+              <Switch
+                accessibilityLabel="Aktifkan pengingat Malam Minggu"
+                value={weeklyEnabled}
+                disabled={!weeklySupported || weeklyBusy}
+                onValueChange={doToggleWeekly}
+                trackColor={{ false: Colors.controlBorder, true: Colors.accent }}
+                thumbColor={weeklyEnabled ? Colors.onAccent : Colors.muted}
+              />
+            </View>
           </View>
 
           <View style={styles.infoCard}>
