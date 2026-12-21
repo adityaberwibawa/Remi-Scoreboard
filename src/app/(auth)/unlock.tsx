@@ -206,7 +206,7 @@ export default function UnlockScreen() {
       <ConfirmSheet
         visible={confirmReset}
         title="Reset kunci?"
-        message="PIN di perangkat ini akan dihapus dan kamu diminta buat PIN baru. Data permainan tetap ada."
+        message="PIN dan biometrik akan dihapus dari perangkat ini. Aplikasi bisa dipakai tanpa PIN dan PIN bisa diatur lagi di Pengaturan. Data permainan tetap ada."
         confirmLabel="Reset"
         destructive
         onCancel={() => setConfirmReset(false)}
