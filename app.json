@@ -22,7 +22,7 @@
       "package": "com.nba.remiscoreboard",
       "googleServicesFile": "./google-services.json",
       "adaptiveIcon": {
-        "backgroundColor": "#101415",
+        "backgroundColor": "#26CB7E",
         "foregroundImage": "./assets/icon.png"
       },
       "allowBackup": false,
@@ -50,7 +50,7 @@
       [
         "expo-splash-screen",
         {
-          "backgroundColor": "#101415",
+          "backgroundColor": "#26CB7E",
           "image": "./assets/icon.png",
           "imageWidth": 200
         }
