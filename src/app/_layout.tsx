@@ -38,6 +38,9 @@ SplashScreen.preventAutoHideAsync().catch(() => undefined);
 // Handler foreground dipasang sekali, sebelum root layout merender layar apa pun.
 configureNotificationHandler();
 
+// Cold start tanpa URL path (Expo Go) harus mendarat di beranda, bukan route pertama `(auth)/setup`.
+export const unstable_settings = { anchor: '(tabs)' };
+
 /** Fallback level rute: menangkap error render agar aplikasi tidak menjadi layar putih. */
 export function ErrorBoundary({ error, retry }: ErrorBoundaryProps) {
   return (
