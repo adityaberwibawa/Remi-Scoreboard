@@ -30,6 +30,7 @@ interface AuthState {
   lastBackgroundAt: number | null;
   init: () => Promise<void>;
   setupPin: (pin: string) => Promise<string | null>;
+  changePin: (currentPin: string, nextPin: string) => Promise<string | null>;
   unlock: (pin: string) => Promise<string | null>;
   unlockWithBiometric: () => Promise<string | null>;
   lock: () => void;
@@ -70,7 +71,7 @@ export const useAuth = create<AuthState>((set, get) => ({
       hasPin: setup,
       locked: setup,
       biometricAvailable: bioAvailable,
-      biometricEnabled: bioOn && bioAvailable,
+      biometricEnabled: setup && bioOn && bioAvailable,
       failedAttempts: throttle.failed,
       lockUntil: throttle.lockUntil,
     });
@@ -83,7 +84,53 @@ export const useAuth = create<AuthState>((set, get) => ({
     const hash = await hashPin(pin.trim(), salt);
     await savePinCredentials(hash, salt);
     await saveThrottle(0, null);
-    set({ hasPin: true, locked: false, failedAttempts: 0, lockUntil: null });
+    await setBiometricEnabled(false);
+    set({
+      hasPin: true,
+      locked: false,
+      biometricEnabled: false,
+      failedAttempts: 0,
+      lockUntil: null,
+      lastBackgroundAt: null,
+    });
+    return null;
+  },
+
+  changePin: async (currentPin, nextPin) => {
+    const { failedAttempts, lockUntil } = get();
+    if (remainingLockoutMs(lockUntil) > 0) {
+      return `Terkunci. Coba lagi dalam ${Math.ceil(remainingLockoutMs(lockUntil) / 1000)} detik.`;
+    }
+    const error = validatePin(nextPin);
+    if (error) return error;
+    const creds = await loadPinCredentials();
+    if (!creds) {
+      set({ hasPin: false, locked: false });
+      return 'PIN belum diatur. Buat PIN dulu.';
+    }
+    const ok = await verifyPin(currentPin.trim(), creds.salt, creds.hash);
+    if (!ok) {
+      const failed = failedAttempts + 1;
+      const ms = lockoutMsFor(failed);
+      const nextLock = ms > 0 ? Date.now() + ms : null;
+      await saveThrottle(failed, nextLock);
+      set({ failedAttempts: failed, lockUntil: nextLock, ...(nextLock ? { locked: true } : {}) });
+      if (nextLock) {
+        return `PIN salah. Terkunci ${Math.ceil(ms / 1000)} detik.`;
+      }
+      return `PIN salah. Sisa ${5 - failed} percobaan sebelum dikunci.`;
+    }
+    const salt = await generateSalt();
+    const hash = await hashPin(nextPin.trim(), salt);
+    await savePinCredentials(hash, salt);
+    await saveThrottle(0, null);
+    set({
+      hasPin: true,
+      locked: false,
+      failedAttempts: 0,
+      lockUntil: null,
+      lastBackgroundAt: null,
+    });
     return null;
   },
 
@@ -117,8 +164,8 @@ export const useAuth = create<AuthState>((set, get) => ({
   },
 
   unlockWithBiometric: async () => {
-    const { biometricEnabled, lockUntil } = get();
-    if (!biometricEnabled) return 'Biometrik belum aktif.';
+    const { hasPin, biometricEnabled, lockUntil } = get();
+    if (!hasPin || !biometricEnabled) return 'Biometrik belum aktif.';
     if (remainingLockoutMs(lockUntil) > 0) return 'Masih dikunci. Tunggu timer habis.';
     try {
       const res = await LocalAuthentication.authenticateAsync({
@@ -136,7 +183,10 @@ export const useAuth = create<AuthState>((set, get) => ({
 
   lock: () => set({ locked: true, lastBackgroundAt: null }),
 
-  markBackground: () => set({ lastBackgroundAt: Date.now() }),
+  markBackground: () => {
+    if (!get().hasPin) return;
+    set({ lastBackgroundAt: Date.now() });
+  },
 
   checkAutoLock: () => {
     const { hasPin, lastBackgroundAt } = get();
@@ -147,12 +197,21 @@ export const useAuth = create<AuthState>((set, get) => ({
   },
 
   setBioEnabled: async (enabled) => {
-    await setBiometricEnabled(enabled);
-    set({ biometricEnabled: enabled && get().biometricAvailable });
+    const { hasPin, biometricAvailable } = get();
+    const effective = enabled && hasPin && biometricAvailable;
+    await setBiometricEnabled(effective);
+    set({ biometricEnabled: effective });
   },
 
   resetAppAuth: async () => {
     await clearAuthStorage();
-    set({ hasPin: false, locked: false, failedAttempts: 0, lockUntil: null, biometricEnabled: false });
+    set({
+      hasPin: false,
+      locked: false,
+      failedAttempts: 0,
+      lockUntil: null,
+      biometricEnabled: false,
+      lastBackgroundAt: null,
+    });
   },
 }));

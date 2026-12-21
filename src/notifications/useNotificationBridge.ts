@@ -10,9 +10,6 @@ export interface NotificationBridgeOptions {
   loadError: string | null;
   authReady: boolean;
   navReady: boolean;
-  sessionLoading: boolean;
-  configured: boolean;
-  signedIn: boolean;
   hasPin: boolean;
   locked: boolean;
 }
@@ -26,7 +23,7 @@ export interface NotificationBridgeOptions {
  * - background  → tap membangunkan app, listener menavigasi;
  * - killed      → getLastNotificationResponse() dibaca saat mount (cold start);
  * - terkunci    → target ditahan sampai PIN terbuka;
- * - belum login → target ditahan sampai sesi Supabase aktif.
+ * - tanpa akun  → target tetap diteruskan karena akun opsional.
  */
 export function useNotificationBridge(options: NotificationBridgeOptions): void {
   const pendingRoute = useNotificationStore((s) => s.pendingRoute);
@@ -103,12 +100,11 @@ export function useNotificationBridge(options: NotificationBridgeOptions): void 
     };
   }, [handleResponse, setLastNotification]);
 
-  // Navigasi hanya setelah guard auth/PIN dan router siap.
+  // Navigasi hanya setelah data lokal, PIN, dan router siap.
   useEffect(() => {
     if (!pendingRoute || navigatingRef.current) return;
     if (!options.ready || options.loadError) return;
-    if (!options.authReady || !options.navReady || options.sessionLoading) return;
-    if (options.configured && !options.signedIn) return;
+    if (!options.authReady || !options.navReady) return;
     if (options.hasPin && options.locked) return;
 
     const target = consumePendingRoute();
@@ -135,9 +131,6 @@ export function useNotificationBridge(options: NotificationBridgeOptions): void 
     options.loadError,
     options.authReady,
     options.navReady,
-    options.sessionLoading,
-    options.configured,
-    options.signedIn,
     options.hasPin,
     options.locked,
     consumePendingRoute,

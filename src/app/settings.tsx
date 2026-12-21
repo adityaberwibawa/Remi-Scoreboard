@@ -3,19 +3,24 @@ import {
   Pressable,
   ScrollView,
   StyleSheet,
+  Switch,
   Text,
   TextInput,
   View,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { MaterialIcons } from '@expo/vector-icons';
+import { router } from 'expo-router';
 import { AppHeader } from '../components/AppHeader';
 import { AppButton } from '../components/AppButton';
+import { ConfirmSheet } from '../components/ConfirmSheet';
 import { StatusBanner } from '../components/StatusBanner';
 import { Colors, Common, FontFamily, MIN_TOUCH, PressedStyle, Radius, Soft } from '../theme';
 import { TARGET_PRESETS } from '../scoring';
 import { MAX_DISPLAY_NAME_LENGTH, useUserStore } from '../userStore';
 import { useAuthSession } from '../auth/AuthContext';
+import { useAuth } from '../auth/useAuth';
+import { AUTO_LOCK_MS } from '../auth/pin';
 import { useNetworkStatus } from '../hooks/useNetworkStatus';
 import {
   registerPushForCurrentUser,
@@ -67,7 +72,7 @@ function pushStatusText(status: PushStatus): string {
 }
 
 /**
- * Pengaturan: profil tampilan, preferensi permainan, dan notifikasi push.
+ * Pengaturan: profil tampilan, keamanan PIN opsional, preferensi permainan, dan notifikasi push.
  */
 export default function SettingsScreen() {
   const insets = useSafeAreaInsets();
@@ -75,6 +80,12 @@ export default function SettingsScreen() {
   const network = useNetworkStatus();
   const offline = network === 'offline';
   const signedIn = configured && status === 'signedIn' && user !== null;
+
+  const hasPin = useAuth((s) => s.hasPin);
+  const biometricAvailable = useAuth((s) => s.biometricAvailable);
+  const biometricEnabled = useAuth((s) => s.biometricEnabled);
+  const setBioEnabled = useAuth((s) => s.setBioEnabled);
+  const resetAppAuth = useAuth((s) => s.resetAppAuth);
 
   const displayName = useUserStore((s) => s.displayName);
   const setDisplayName = useUserStore((s) => s.setDisplayName);
@@ -89,8 +100,35 @@ export default function SettingsScreen() {
   const [busyAction, setBusyAction] = useState<BusyAction>(null);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const [confirmRemovePin, setConfirmRemovePin] = useState(false);
+  const [bioBusy, setBioBusy] = useState(false);
 
   const busy = busyAction !== null;
+
+  const doToggleBio = async (enabled: boolean) => {
+    if (bioBusy) return;
+    setBioBusy(true);
+    setError(null);
+    setNotice(null);
+    try {
+      await setBioEnabled(enabled);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Gagal mengubah pengaturan biometrik.');
+    } finally {
+      setBioBusy(false);
+    }
+  };
+
+  const doRemovePin = async () => {
+    setError(null);
+    setNotice(null);
+    try {
+      await resetAppAuth();
+      setNotice('PIN dinonaktifkan. Aplikasi kini bisa dibuka tanpa PIN.');
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Gagal menghapus PIN. Coba lagi.');
+    }
+  };
 
   const saveDisplayName = () => {
     const error = setDisplayName(nameDraft ?? displayName);
@@ -151,7 +189,7 @@ export default function SettingsScreen() {
 
   return (
     <View style={Common.screen}>
-      <AppHeader title="Pengaturan" subtitle="Profil & preferensi permainan" showBack />
+      <AppHeader title="Pengaturan" subtitle="Profil, keamanan & preferensi permainan" showBack />
       <ScrollView
         contentContainerStyle={[styles.scroll, { paddingBottom: insets.bottom + 24 }]}>
         <View style={Common.content}>
@@ -237,6 +275,62 @@ export default function SettingsScreen() {
 
           <View style={styles.card}>
             <Text accessibilityRole="header" style={styles.cardTitle}>
+              Keamanan
+            </Text>
+            <Text style={styles.mutedText}>
+              {hasPin
+                ? `PIN aktif di perangkat ini. Aplikasi meminta PIN saat dibuka kembali atau setelah ${AUTO_LOCK_MS / 60000} menit di latar belakang.`
+                : 'PIN opsional. Tanpa PIN, aplikasi langsung terbuka saat dibuka kembali.'}
+            </Text>
+            {hasPin ? (
+              <>
+                <AppButton
+                  label="Ubah PIN"
+                  variant="ghost"
+                  disabled={bioBusy}
+                  disabledReason="Tunggu proses sebelumnya selesai."
+                  onPress={() => router.push('/(auth)/setup')}
+                />
+                <AppButton
+                  label="Hapus PIN"
+                  variant="danger"
+                  disabled={bioBusy}
+                  disabledReason="Tunggu proses sebelumnya selesai."
+                  onPress={() => setConfirmRemovePin(true)}
+                />
+              </>
+            ) : (
+              <AppButton
+                label="Atur PIN"
+                disabled={bioBusy}
+                disabledReason="Tunggu proses sebelumnya selesai."
+                onPress={() => router.push('/(auth)/setup')}
+              />
+            )}
+            <View style={styles.bioRow}>
+              <View style={styles.flex}>
+                <Text style={styles.bioTitle}>Buka dengan biometrik</Text>
+                <Text style={styles.hint}>
+                  {!hasPin
+                    ? 'Atur PIN dulu untuk mengaktifkan biometrik.'
+                    : !biometricAvailable
+                      ? 'Perangkat ini tidak mendukung biometrik.'
+                      : 'Gunakan sidik jari atau wajah untuk membuka aplikasi.'}
+                </Text>
+              </View>
+              <Switch
+                accessibilityLabel="Aktifkan biometrik"
+                value={hasPin && biometricEnabled}
+                disabled={!hasPin || !biometricAvailable || bioBusy}
+                onValueChange={doToggleBio}
+                trackColor={{ false: Colors.controlBorder, true: Colors.accent }}
+                thumbColor={hasPin && biometricEnabled ? Colors.onAccent : Colors.muted}
+              />
+            </View>
+          </View>
+
+          <View style={styles.card}>
+            <Text accessibilityRole="header" style={styles.cardTitle}>
               Notifikasi
             </Text>
             <Text style={styles.mutedText}>
@@ -310,12 +404,26 @@ export default function SettingsScreen() {
           </View>
         </View>
       </ScrollView>
+      <ConfirmSheet
+        visible={confirmRemovePin}
+        title="Hapus PIN?"
+        message="PIN dan biometrik akan dinonaktifkan di perangkat ini. Data permainan tetap tersimpan dan kamu bisa mengatur PIN lagi kapan saja."
+        confirmLabel="Hapus"
+        destructive
+        onCancel={() => setConfirmRemovePin(false)}
+        onConfirm={async () => {
+          setConfirmRemovePin(false);
+          await doRemovePin();
+        }}
+      />
     </View>
   );
 }
 
 const styles = StyleSheet.create({
   flex: { flex: 1 },
+  bioRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  bioTitle: { color: Colors.ink, fontFamily: FontFamily.bodyMedium, fontSize: 14 },
   scroll: { paddingTop: 12, paddingHorizontal: 16, gap: 12 },
   card: {
     backgroundColor: Colors.card,
