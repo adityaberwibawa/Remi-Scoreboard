@@ -3,6 +3,7 @@
  * Data berasal dari akun sendiri, tetapi tetap disaring agar payload rusak
  * tidak membuat aplikasi gagal saat memulihkan.
  */
+import { toPlayedAt, toRoundLocation } from '../roundGroup';
 import { SUITS } from '../types';
 import type {
   Avatar,
@@ -11,6 +12,7 @@ import type {
   Participant,
   Player,
   Round,
+  RoundGroup,
   SessionStatus,
 } from '../types';
 
@@ -89,12 +91,33 @@ function toScores(value: unknown): Record<string, number> | null {
   return scores;
 }
 
-function toRound(value: unknown): Round | null {
+interface RawRound {
+  roundNumber: number;
+  scores: Record<string, number>;
+  groupNumber: number | null;
+}
+
+function positiveInt(value: unknown): number | null {
+  return typeof value === 'number' && Number.isInteger(value) && value >= 1 ? value : null;
+}
+
+function toRound(value: unknown): RawRound | null {
   if (!isRecord(value)) return null;
   const roundNumber = toInt(value.roundNumber, -1);
   const scores = toScores(value.scores);
   if (roundNumber < 1 || !scores) return null;
-  return { roundNumber, scores };
+  return { roundNumber, scores, groupNumber: positiveInt(value.groupNumber) };
+}
+
+function toGroup(value: unknown): RoundGroup | null {
+  if (!isRecord(value)) return null;
+  const groupNumber = positiveInt(value.groupNumber);
+  if (groupNumber === null) return null;
+  return {
+    groupNumber,
+    playedAt: toPlayedAt(value.playedAt),
+    location: toRoundLocation(value.location),
+  };
 }
 
 function toSession(value: unknown, playerIds: Set<string>): GameSession | null {
@@ -115,16 +138,39 @@ function toSession(value: unknown, playerIds: Set<string>): GameSession | null {
     }
   }
 
-  const rounds: Round[] = [];
+  const groupMap = new Map<number, RoundGroup>();
+  if (Array.isArray(value.groups)) {
+    for (const item of value.groups) {
+      const group = toGroup(item);
+      if (!group || groupMap.has(group.groupNumber)) continue;
+      groupMap.set(group.groupNumber, group);
+    }
+  }
+
+  const rawRounds: RawRound[] = [];
   const roundNumbers = new Set<number>();
   if (Array.isArray(value.rounds)) {
     for (const item of value.rounds) {
       const round = toRound(item);
       if (!round || roundNumbers.has(round.roundNumber)) continue;
       roundNumbers.add(round.roundNumber);
-      rounds.push(round);
+      rawRounds.push(round);
     }
   }
+
+  const fallbackGroupNumber =
+    groupMap.size > 0 ? Math.min(...groupMap.keys()) : 1;
+  const rounds: Round[] = rawRounds.map((round) => {
+    const groupNumber = round.groupNumber ?? fallbackGroupNumber;
+    if (!groupMap.has(groupNumber)) {
+      groupMap.set(groupNumber, { groupNumber, playedAt: null, location: null });
+    }
+    return { roundNumber: round.roundNumber, scores: round.scores, groupNumber };
+  });
+  const referencedGroups = new Set(rounds.map((round) => round.groupNumber));
+  const groups = [...groupMap.values()]
+    .filter((group) => referencedGroups.has(group.groupNumber))
+    .sort((a, b) => a.groupNumber - b.groupNumber);
 
   const rules = isRecord(value.rules) ? value.rules : {};
   const status = SESSION_STATUSES.includes(value.status as SessionStatus)
@@ -142,6 +188,7 @@ function toSession(value: unknown, playerIds: Set<string>): GameSession | null {
       targetScore: Math.max(0, toInt(rules.targetScore, 500)),
     },
     rounds,
+    groups,
     winnerPlayerId: winnerPlayerId && playerIds.has(winnerPlayerId) ? winnerPlayerId : undefined,
   };
 }

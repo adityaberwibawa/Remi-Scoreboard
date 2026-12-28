@@ -31,6 +31,147 @@ describe('parseSnapshot', () => {
     expect(snapshot.sessions[0].winnerPlayerId).toBe('p1');
   });
 
+  it('mempertahankan babak, waktu, dan koordinat pada snapshot baru', () => {
+    const playedAt = '2026-12-28T12:30:00.000Z';
+    const snapshot = parseSnapshot({
+      players: [validPlayer],
+      sessions: [
+        {
+          ...validSession,
+          groups: [
+            {
+              groupNumber: 1,
+              playedAt,
+              location: { label: 'Rumah Andi', latitude: -7.9, longitude: 112.6 },
+            },
+            { groupNumber: 2, playedAt: null, location: { label: 'Area Bermain' } },
+          ],
+          rounds: [
+            { roundNumber: 1, groupNumber: 1, scores: { p1: 40 } },
+            { roundNumber: 2, groupNumber: 2, scores: { p1: -5 } },
+          ],
+        },
+      ],
+    });
+    const session = snapshot.sessions[0];
+    expect(session.groups).toEqual([
+      {
+        groupNumber: 1,
+        playedAt,
+        location: { label: 'Rumah Andi', latitude: -7.9, longitude: 112.6 },
+      },
+      { groupNumber: 2, playedAt: null, location: { label: 'Area Bermain' } },
+    ]);
+    expect(session.rounds.map((r) => ({ n: r.roundNumber, g: r.groupNumber }))).toEqual([
+      { n: 1, g: 1 },
+      { n: 2, g: 2 },
+    ]);
+  });
+
+  it('menormalkan snapshot lama tanpa babak menjadi satu babak kosong', () => {
+    const snapshot = parseSnapshot({ players: [validPlayer], sessions: [validSession] });
+    expect(snapshot.sessions[0].groups).toEqual([
+      { groupNumber: 1, playedAt: null, location: null },
+    ]);
+    expect(snapshot.sessions[0].rounds.every((r) => r.groupNumber === 1)).toBe(true);
+  });
+
+  it('membuang koordinat tidak valid dan metadata rusak tanpa membuang label', () => {
+    const snapshot = parseSnapshot({
+      players: [validPlayer],
+      sessions: [
+        {
+          ...validSession,
+          groups: [
+            {
+              groupNumber: 1,
+              playedAt: 'rusak',
+              location: { label: 'Rumah', latitude: 91, longitude: 10 },
+            },
+            {
+              groupNumber: 2,
+              playedAt: '2026-12-28T12:30:00.000Z',
+              location: { label: '   ' },
+            },
+            {
+              groupNumber: 3,
+              playedAt: null,
+              location: { label: 'Parsial', latitude: -7.9 },
+            },
+          ],
+          rounds: [
+            { roundNumber: 1, groupNumber: 1, scores: { p1: 1 } },
+            { roundNumber: 2, groupNumber: 2, scores: { p1: 2 } },
+            { roundNumber: 3, groupNumber: 3, scores: { p1: 3 } },
+          ],
+        },
+      ],
+    });
+    expect(snapshot.sessions[0].groups).toEqual([
+      { groupNumber: 1, playedAt: null, location: { label: 'Rumah' } },
+      {
+        groupNumber: 2,
+        playedAt: '2026-12-28T12:30:00.000Z',
+        location: null,
+      },
+      { groupNumber: 3, playedAt: null, location: { label: 'Parsial' } },
+    ]);
+  });
+
+  it('membuang babak kosong dan duplikat, membuat placeholder, serta kosong tanpa ronde', () => {
+    const snapshot = parseSnapshot({
+      players: [validPlayer],
+      sessions: [
+        {
+          ...validSession,
+          id: 's1',
+          groups: [
+            { groupNumber: 1, playedAt: null, location: { label: 'Pertama' } },
+            { groupNumber: 1, playedAt: null, location: { label: 'Duplikat' } },
+            { groupNumber: 9, playedAt: null, location: { label: 'Kosong' } },
+          ],
+          rounds: [
+            { roundNumber: 1, groupNumber: 1, scores: { p1: 1 } },
+            { roundNumber: 2, groupNumber: 4, scores: { p1: 2 } },
+          ],
+        },
+        {
+          ...validSession,
+          id: 's2',
+          groups: [{ groupNumber: 1, playedAt: null, location: { label: 'Kosong' } }],
+          rounds: [],
+        },
+      ],
+    });
+    const first = snapshot.sessions.find((s) => s.id === 's1');
+    const second = snapshot.sessions.find((s) => s.id === 's2');
+    expect(first?.groups).toEqual([
+      { groupNumber: 1, playedAt: null, location: { label: 'Pertama' } },
+      { groupNumber: 4, playedAt: null, location: null },
+    ]);
+    expect(second?.groups).toEqual([]);
+  });
+
+  it('memakai nomor babak terkecil yang valid sebagai fallback ronde tanpa babak', () => {
+    const snapshot = parseSnapshot({
+      players: [validPlayer],
+      sessions: [
+        {
+          ...validSession,
+          groups: [
+            { groupNumber: 5, playedAt: null, location: null },
+            { groupNumber: 2, playedAt: null, location: { label: 'Dua' } },
+          ],
+          rounds: [{ roundNumber: 1, scores: { p1: 1 } }],
+        },
+      ],
+    });
+    expect(snapshot.sessions[0].rounds[0].groupNumber).toBe(2);
+    expect(snapshot.sessions[0].groups).toEqual([
+      { groupNumber: 2, playedAt: null, location: { label: 'Dua' } },
+    ]);
+  });
+
   it('menolak payload yang bukan objek dengan dua array', () => {
     expect(() => parseSnapshot(null)).toThrow('tidak valid');
     expect(() => parseSnapshot({ players: [] })).toThrow('tidak valid');
