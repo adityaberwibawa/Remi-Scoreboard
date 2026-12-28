@@ -10,13 +10,16 @@ import {
   getDb,
   insertPlayer,
   insertRound,
+  insertRoundGroupWithRound,
   insertSession,
   replaceAllData,
   resetSessionRounds,
   updatePlayer,
   updateRound,
+  updateRoundGroupRow,
   updateSessionMeta,
 } from './db';
+import { nextGroupNumber, toPlayedAt, toRoundLocation } from './roundGroup';
 import {
   checkTargetReached,
   defaultSessionTitle,
@@ -24,13 +27,28 @@ import {
   nextSuit,
   validatePlayerName,
 } from './scoring';
-import { Avatar, GameSession, newId, Player, SessionRules, Suit } from './types';
+import {
+  Avatar,
+  GameSession,
+  newId,
+  Player,
+  RoundGroup,
+  RoundGroupInput,
+  RoundGroupMetadata,
+  SessionRules,
+  Suit,
+} from './types';
 
 interface CreateSessionInput {
   title?: string;
   playerIds: string[];
   dealerPlayerId?: string;
   rules: SessionRules;
+}
+
+export interface SaveRoundOptions {
+  editRoundNumber?: number;
+  newGroup?: RoundGroupInput;
 }
 
 interface RemiState {
@@ -53,8 +71,13 @@ interface RemiState {
   saveRound: (
     sessionId: string,
     scores: Record<string, number>,
-    editRoundNumber?: number,
+    options?: SaveRoundOptions,
   ) => Promise<{ completed: boolean; winnerName?: string; error?: string }>;
+  updateRoundGroup: (
+    sessionId: string,
+    groupNumber: number,
+    metadata: RoundGroupMetadata,
+  ) => Promise<string | null>;
   undoLastRound: (sessionId: string) => Promise<{ undone: boolean; error?: string }>;
   resetSession: (sessionId: string) => Promise<{ reset: boolean; error?: string }>;
   deleteSession: (sessionId: string) => Promise<string | null>;
@@ -214,6 +237,7 @@ export const useStore = create<RemiState>((set, get) => ({
       })),
       rules: input.rules,
       rounds: [],
+      groups: [],
     };
     try {
       await insertSession(session);
@@ -238,26 +262,58 @@ export const useStore = create<RemiState>((set, get) => ({
     return null;
   },
 
-  saveRound: async (sessionId, scores, editRoundNumber) => {
+  saveRound: async (sessionId, scores, options) => {
     const { sessions, players } = get();
     const session = sessions.find((s) => s.id === sessionId);
     if (!session || session.status !== 'ongoing') return { completed: false };
+    const editRoundNumber = options?.editRoundNumber;
+    let pendingGroup: { playedAt: string; location: RoundGroup['location'] } | null = null;
+    if (editRoundNumber == null && options?.newGroup) {
+      const playedAt = toPlayedAt(options.newGroup.playedAt);
+      if (!playedAt) return { completed: false, error: 'Waktu babak tidak valid.' };
+      pendingGroup = { playedAt, location: toRoundLocation(options.newGroup.location) };
+    }
     try {
       let rounds = session.rounds;
+      let groups = session.groups;
       if (editRoundNumber != null) {
+        const existing = session.rounds.find((r) => r.roundNumber === editRoundNumber);
         rounds = rounds.map((r) =>
           r.roundNumber === editRoundNumber ? { ...r, scores: { ...r.scores, ...scores } } : r,
         );
         await updateRound(sessionId, editRoundNumber, {
-          ...session.rounds.find((r) => r.roundNumber === editRoundNumber)?.scores,
+          ...existing?.scores,
           ...scores,
         });
       } else {
         const roundNumber = rounds.length + 1;
-        rounds = [...rounds, { roundNumber, scores }];
-        await insertRound(sessionId, roundNumber, scores);
+        if (pendingGroup) {
+          const group: RoundGroup = {
+            groupNumber: nextGroupNumber(groups),
+            playedAt: pendingGroup.playedAt,
+            location: pendingGroup.location,
+          };
+          await insertRoundGroupWithRound(sessionId, group, roundNumber, scores);
+          groups = [...groups, group];
+          rounds = [...rounds, { roundNumber, scores, groupNumber: group.groupNumber }];
+        } else if (groups.length === 0) {
+          const group: RoundGroup = {
+            groupNumber: 1,
+            playedAt: new Date().toISOString(),
+            location: null,
+          };
+          await insertRoundGroupWithRound(sessionId, group, roundNumber, scores);
+          groups = [group];
+          rounds = [...rounds, { roundNumber, scores, groupNumber: group.groupNumber }];
+        } else {
+          const active = groups.reduce((max, group) =>
+            group.groupNumber > max.groupNumber ? group : max,
+          );
+          await insertRound(sessionId, roundNumber, scores, active.groupNumber);
+          rounds = [...rounds, { roundNumber, scores, groupNumber: active.groupNumber }];
+        }
       }
-      let updated: GameSession = { ...session, rounds };
+      let updated: GameSession = { ...session, rounds, groups };
       const winnerId = checkTargetReached(updated);
       if (winnerId) {
         updated = { ...updated, status: 'completed', winnerPlayerId: winnerId };
@@ -292,6 +348,34 @@ export const useStore = create<RemiState>((set, get) => ({
     }
   },
 
+  updateRoundGroup: async (sessionId, groupNumber, metadata) => {
+    const { sessions } = get();
+    const session = sessions.find((s) => s.id === sessionId);
+    const existing = session?.groups.find((g) => g.groupNumber === groupNumber);
+    if (!session || !existing) return 'Babak tidak ditemukan.';
+    let playedAt: string | null = null;
+    if (metadata.playedAt !== null) {
+      playedAt = toPlayedAt(metadata.playedAt);
+      if (!playedAt) return 'Waktu babak tidak valid.';
+    }
+    const group: RoundGroup = {
+      groupNumber,
+      playedAt,
+      location: toRoundLocation(metadata.location),
+    };
+    try {
+      await updateRoundGroupRow(sessionId, group);
+    } catch {
+      return 'Gagal menyimpan info babak. Coba lagi.';
+    }
+    const updated: GameSession = {
+      ...session,
+      groups: session.groups.map((g) => (g.groupNumber === groupNumber ? group : g)),
+    };
+    set({ sessions: get().sessions.map((s) => (s.id === sessionId ? updated : s)) });
+    return null;
+  },
+
   undoLastRound: async (sessionId) => {
     const { sessions } = get();
     const session = sessions.find((s) => s.id === sessionId);
@@ -304,7 +388,13 @@ export const useStore = create<RemiState>((set, get) => ({
     } catch {
       return { undone: false, error: 'Gagal menghapus ronde terakhir. Coba lagi.' };
     }
-    const updated: GameSession = { ...session, rounds: session.rounds.slice(0, -1) };
+    const remainingRounds = session.rounds.slice(0, -1);
+    const remainingGroupNumbers = new Set(remainingRounds.map((r) => r.groupNumber));
+    const updated: GameSession = {
+      ...session,
+      rounds: remainingRounds,
+      groups: session.groups.filter((g) => remainingGroupNumbers.has(g.groupNumber)),
+    };
     set({ sessions: sessions.map((s) => (s.id === sessionId ? updated : s)) });
     return { undone: true };
   },
@@ -323,6 +413,7 @@ export const useStore = create<RemiState>((set, get) => ({
     const updated: GameSession = {
       ...session,
       rounds: [],
+      groups: [],
       status: 'ongoing',
       winnerPlayerId: undefined,
     };
