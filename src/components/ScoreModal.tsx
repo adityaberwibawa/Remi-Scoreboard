@@ -3,10 +3,18 @@ import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-nati
 import { MaterialIcons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Colors, FontFamily, MIN_TOUCH, PressedStyle, Radius } from '../theme';
-import type { Player } from '../types';
+import { formatGroupMeta } from '../roundGroup';
+import type {
+  Player,
+  RoundGroup,
+  RoundGroupInput,
+  RoundGroupMetadata,
+  RoundLocation,
+} from '../types';
 import { AppButton } from './AppButton';
 import { NumberStepper } from './NumberStepper';
 import { PlayerAvatar } from './PlayerAvatar';
+import { RoundGroupFields } from './RoundGroupFields';
 
 export interface ScoreModalPlayer {
   player: Player;
@@ -19,10 +27,13 @@ interface Props {
   subtitle: string;
   players: ScoreModalPlayer[];
   saveLabel: string;
-  onSave: (scores: Record<string, number>) => void;
+  onSave: (scores: Record<string, number>, newGroup?: RoundGroupInput) => void;
   onClose: () => void;
   /** Spinner pada tombol simpan; mencegah tekan ganda. */
   saving?: boolean;
+  nextGroupNumber?: number;
+  activeGroup?: RoundGroup | null;
+  previousLocation?: RoundLocation | null;
 }
 
 interface ScoreRowProps {
@@ -70,7 +81,18 @@ const ScoreRow = memo(function ScoreRow({
  * Modal input skor: satu stepper per pemain. Nilai awal = skor tersimpan.
  * Komponen di-mount hanya saat dibuka agar nilai awal selalu sesuai ronde.
  */
-export function ScoreModal({ title, subtitle, players, saveLabel, onSave, onClose, saving }: Props) {
+export function ScoreModal({
+  title,
+  subtitle,
+  players,
+  saveLabel,
+  onSave,
+  onClose,
+  saving,
+  nextGroupNumber,
+  activeGroup,
+  previousLocation,
+}: Props) {
   const insets = useSafeAreaInsets();
   const [values, setValues] = useState<Record<string, string>>(() => {
     const seed: Record<string, string> = {};
@@ -78,6 +100,27 @@ export function ScoreModal({ title, subtitle, players, saveLabel, onSave, onClos
     return seed;
   });
   const [error, setError] = useState<string | null>(null);
+  const [startingNewGroup, setStartingNewGroup] = useState(false);
+  const [draft, setDraft] = useState<RoundGroupMetadata>(() => ({
+    playedAt: new Date().toISOString(),
+    location: null,
+  }));
+  const [groupBlockKey, setGroupBlockKey] = useState(0);
+
+  const hasGroupControls = nextGroupNumber !== undefined;
+  const showGroupBlock = hasGroupControls && (activeGroup == null || startingNewGroup);
+
+  const startNewGroup = () => {
+    setDraft({ playedAt: new Date().toISOString(), location: null });
+    setGroupBlockKey((key) => key + 1);
+    setStartingNewGroup(true);
+  };
+
+  const cancelNewGroup = () => {
+    setStartingNewGroup(false);
+    setDraft({ playedAt: new Date().toISOString(), location: null });
+    setGroupBlockKey((key) => key + 1);
+  };
 
   const setValue = useCallback((playerId: string, value: string) => {
     setValues((prev) => ({ ...prev, [playerId]: value }));
@@ -126,6 +169,45 @@ export function ScoreModal({ title, subtitle, players, saveLabel, onSave, onClos
             style={styles.list}
             contentContainerStyle={styles.listContent}
             keyboardShouldPersistTaps="handled">
+            {hasGroupControls && activeGroup && !startingNewGroup ? (
+              <View style={styles.groupSummary}>
+                <View style={styles.groupSummaryText}>
+                  <Text style={styles.groupSummaryTitle}>Babak {activeGroup.groupNumber}</Text>
+                  <Text style={styles.groupSummaryMeta}>{formatGroupMeta(activeGroup)}</Text>
+                </View>
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel="Mulai babak baru"
+                  onPress={startNewGroup}
+                  style={({ pressed }) => [styles.newGroupBtn, pressed && PressedStyle]}>
+                  <MaterialIcons name="add" size={18} color={Colors.accent} />
+                  <Text style={styles.newGroupBtnText}>Mulai babak baru</Text>
+                </Pressable>
+              </View>
+            ) : null}
+            {showGroupBlock ? (
+              <View style={styles.groupBlock}>
+                <Text accessibilityRole="header" style={styles.groupBlockTitle}>
+                  Babak {nextGroupNumber}
+                </Text>
+                <RoundGroupFields
+                  key={groupBlockKey}
+                  value={draft}
+                  onChange={setDraft}
+                  autoSuggest
+                  fallbackLocation={activeGroup ? activeGroup.location : previousLocation ?? null}
+                />
+                {activeGroup != null ? (
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel="Batalkan babak baru"
+                    onPress={cancelNewGroup}
+                    style={({ pressed }) => [styles.cancelGroupBtn, pressed && PressedStyle]}>
+                    <Text style={styles.cancelGroupText}>Batalkan babak baru</Text>
+                  </Pressable>
+                ) : null}
+              </View>
+            ) : null}
             {players.map(({ player, total }) => (
               <ScoreRow
                 key={player.id}
@@ -156,7 +238,14 @@ export function ScoreModal({ title, subtitle, players, saveLabel, onSave, onClos
                     setError('Semua skor harus berupa angka. Tulis 0 bila tanpa skor.');
                     return;
                   }
-                  onSave(parsed);
+                  if (showGroupBlock) {
+                    onSave(parsed, {
+                      playedAt: draft.playedAt ?? new Date().toISOString(),
+                      location: draft.location,
+                    });
+                  } else {
+                    onSave(parsed);
+                  }
                 }}
               />
             </View>
@@ -203,6 +292,51 @@ const styles = StyleSheet.create({
   },
   list: { flexGrow: 0 },
   listContent: { gap: 12, paddingBottom: 4 },
+  groupSummary: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    backgroundColor: Colors.base,
+    borderWidth: 1,
+    borderColor: Colors.border,
+    borderRadius: Radius.md,
+    padding: 12,
+  },
+  groupSummaryText: { flex: 1 },
+  groupSummaryTitle: { color: Colors.ink, fontFamily: FontFamily.bodySemi, fontSize: 14 },
+  groupSummaryMeta: {
+    color: Colors.muted,
+    fontFamily: FontFamily.body,
+    fontSize: 12,
+    marginTop: 2,
+  },
+  newGroupBtn: {
+    minHeight: MIN_TOUCH,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingHorizontal: 10,
+    backgroundColor: Colors.raised,
+    borderWidth: 1,
+    borderColor: Colors.controlBorder,
+    borderRadius: Radius.md,
+  },
+  newGroupBtnText: { color: Colors.accent, fontFamily: FontFamily.bodySemi, fontSize: 13 },
+  groupBlock: {
+    gap: 10,
+    backgroundColor: Colors.base,
+    borderWidth: 1,
+    borderColor: Colors.border,
+    borderRadius: Radius.md,
+    padding: 12,
+  },
+  groupBlockTitle: { color: Colors.ink, fontFamily: FontFamily.display, fontSize: 16 },
+  cancelGroupBtn: {
+    minHeight: MIN_TOUCH,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  cancelGroupText: { color: Colors.muted, fontFamily: FontFamily.bodyMedium, fontSize: 14 },
   row: {
     backgroundColor: Colors.base,
     borderWidth: 1,
