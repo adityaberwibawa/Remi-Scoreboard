@@ -35,9 +35,26 @@ export interface Participant {
   isActive: boolean;
 }
 
+export interface RoundLocation {
+  label: string;
+  latitude?: number;
+  longitude?: number;
+}
+
+export interface RoundGroup {
+  groupNumber: number;
+  playedAt: string | null;
+  location: RoundLocation | null;
+}
+
+export type RoundGroupInput = { playedAt: string; location: RoundLocation | null };
+
+export type RoundGroupMetadata = { playedAt: string | null; location: RoundLocation | null };
+
 export interface Round {
   roundNumber: number;
   scores: Record<string, number>;
+  groupNumber: number;
 }
 
 export interface SessionRules {
@@ -53,6 +70,7 @@ export interface GameSession {
   participants: Participant[];
   rules: SessionRules;
   rounds: Round[];
+  groups: RoundGroup[];
   winnerPlayerId?: string;
 }
 

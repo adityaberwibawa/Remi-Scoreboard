@@ -62,6 +62,7 @@ const SESSION: GameSession = {
   participants: [{ playerId: 'p1', seatOrder: 0, isDealer: true, isActive: true }],
   rules: { targetScoreEnabled: false, targetScore: 0 },
   rounds: [],
+  groups: [],
 };
 
 describe('useStore', () => {
@@ -152,7 +153,7 @@ describe('useStore', () => {
 
   it('mengembalikan error saat undo gagal', async () => {
     useStore.setState({
-      sessions: [{ ...SESSION, rounds: [{ roundNumber: 1, scores: { p1: 10 } }] }],
+      sessions: [{ ...SESSION, rounds: [{ roundNumber: 1, groupNumber: 1, scores: { p1: 10 } }] }],
     });
     mockedDeleteLastRound.mockRejectedValue(new Error('gagal'));
 

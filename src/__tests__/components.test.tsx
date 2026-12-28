@@ -34,6 +34,7 @@ function makeSession(rounds: GameSession['rounds']): GameSession {
       { playerId: 'p4', isActive: true, seatOrder: 4, isDealer: false },
     ],
     rounds,
+    groups: [],
     winnerPlayerId: undefined,
   };
 }
