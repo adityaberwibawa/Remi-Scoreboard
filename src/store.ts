@@ -4,6 +4,7 @@ import {
   clearDealerExcept,
   deleteLastRound,
   deletePlayerRow,
+  deleteRoundGroupAndSave,
   deleteSessionRow,
   fetchPlayers,
   fetchSessions,
@@ -18,6 +19,7 @@ import {
   updateRound,
   updateRoundGroupRow,
   updateSessionMeta,
+  type RoundNumberChange,
 } from './db';
 import { nextGroupNumber, toPlayedAt, toRoundLocation } from './roundGroup';
 import {
@@ -27,6 +29,7 @@ import {
   nextSuit,
   validatePlayerName,
 } from './scoring';
+import { appliedStatsEffect, deriveStatsEffect, reconcilePlayerStats } from './sessionStats';
 import {
   Avatar,
   GameSession,
@@ -78,6 +81,7 @@ interface RemiState {
     groupNumber: number,
     metadata: RoundGroupMetadata,
   ) => Promise<string | null>;
+  deleteRoundGroup: (sessionId: string, groupNumber: number) => Promise<string | null>;
   undoLastRound: (sessionId: string) => Promise<{ undone: boolean; error?: string }>;
   resetSession: (sessionId: string) => Promise<{ reset: boolean; error?: string }>;
   deleteSession: (sessionId: string) => Promise<string | null>;
@@ -238,6 +242,7 @@ export const useStore = create<RemiState>((set, get) => ({
       rules: input.rules,
       rounds: [],
       groups: [],
+      statsEffect: null,
     };
     try {
       await insertSession(session);
@@ -313,31 +318,24 @@ export const useStore = create<RemiState>((set, get) => ({
           rounds = [...rounds, { roundNumber, scores, groupNumber: active.groupNumber }];
         }
       }
-      let updated: GameSession = { ...session, rounds, groups };
+      let updated: GameSession = { ...session, rounds, groups, statsEffect: null };
       const winnerId = checkTargetReached(updated);
       if (winnerId) {
-        updated = { ...updated, status: 'completed', winnerPlayerId: winnerId };
-        const winner = players.find((p) => p.id === winnerId);
-        const touched = new Set(Object.keys(scores));
-        const withStats = players.map((p) => {
-          if (!touched.has(p.id)) return p;
-          return {
-            ...p,
-            gamesPlayed: p.gamesPlayed + 1,
-            wins: p.id === winnerId ? p.wins + 1 : p.wins,
-          };
-        });
-        for (const p of withStats) {
-          const before = players.find((b) => b.id === p.id);
-          if (before && (before.gamesPlayed !== p.gamesPlayed || before.wins !== p.wins)) {
-            await updatePlayer(p);
-          }
-        }
+        const newEffect = deriveStatsEffect(updated.rounds, winnerId);
+        const reconciled = reconcilePlayerStats(players, null, newEffect);
+        updated = {
+          ...updated,
+          status: 'completed',
+          winnerPlayerId: winnerId,
+          statsEffect: newEffect,
+        };
+        for (const p of reconciled.changed) await updatePlayer(p);
         await updateSessionMeta(updated);
         set({
-          players: withStats,
+          players: reconciled.players,
           sessions: get().sessions.map((s) => (s.id === sessionId ? updated : s)),
         });
+        const winner = players.find((p) => p.id === winnerId);
         return { completed: true, winnerName: winner?.name };
       }
       await updateSessionMeta(updated);
@@ -376,6 +374,59 @@ export const useStore = create<RemiState>((set, get) => ({
     return null;
   },
 
+  deleteRoundGroup: async (sessionId, groupNumber) => {
+    const { sessions, players } = get();
+    const session = sessions.find((s) => s.id === sessionId);
+    const group = session?.groups.find((g) => g.groupNumber === groupNumber);
+    if (!session || !group) return 'Babak tidak ditemukan.';
+    const oldEffect = appliedStatsEffect(session);
+    const remaining = session.rounds
+      .filter((r) => r.groupNumber !== groupNumber)
+      .sort((a, b) => a.roundNumber - b.roundNumber);
+    const renumbering: RoundNumberChange[] = [];
+    const rounds = remaining.map((round, index) => {
+      const newRoundNumber = index + 1;
+      if (round.roundNumber === newRoundNumber) return round;
+      renumbering.push({ roundNumber: round.roundNumber, newRoundNumber });
+      return { ...round, roundNumber: newRoundNumber };
+    });
+    const groups = session.groups
+      .filter((g) => g.groupNumber !== groupNumber)
+      .sort((a, b) => a.groupNumber - b.groupNumber);
+    const base: GameSession = { ...session, rounds, groups };
+    let winnerId: string | undefined;
+    let nextStatus: GameSession['status'] = session.status;
+    if (session.status === 'completed') {
+      const remainingWinner = checkTargetReached(base);
+      winnerId = remainingWinner ?? undefined;
+      nextStatus = remainingWinner ? 'completed' : 'ongoing';
+    }
+    const newEffect = nextStatus === 'completed' ? deriveStatsEffect(rounds, winnerId) : null;
+    const updated: GameSession = {
+      ...base,
+      status: nextStatus,
+      winnerPlayerId: winnerId,
+      statsEffect: newEffect,
+    };
+    const reconciled = reconcilePlayerStats(players, oldEffect, newEffect);
+    try {
+      await deleteRoundGroupAndSave(
+        sessionId,
+        groupNumber,
+        renumbering,
+        updated,
+        reconciled.changed,
+      );
+    } catch {
+      return 'Gagal menghapus babak. Coba lagi.';
+    }
+    set({
+      players: reconciled.players,
+      sessions: get().sessions.map((s) => (s.id === sessionId ? updated : s)),
+    });
+    return null;
+  },
+
   undoLastRound: async (sessionId) => {
     const { sessions } = get();
     const session = sessions.find((s) => s.id === sessionId);
@@ -400,13 +451,15 @@ export const useStore = create<RemiState>((set, get) => ({
   },
 
   resetSession: async (sessionId) => {
-    const { sessions } = get();
+    const { sessions, players } = get();
     const session = sessions.find((s) => s.id === sessionId);
     if (!session || session.rounds.length === 0) {
       return { reset: false };
     }
+    const oldEffect = appliedStatsEffect(session);
+    const reconciled = reconcilePlayerStats(players, oldEffect, null);
     try {
-      await resetSessionRounds(sessionId);
+      await resetSessionRounds(sessionId, reconciled.changed);
     } catch {
       return { reset: false, error: 'Gagal mengreset sesi. Coba lagi.' };
     }
@@ -416,18 +469,29 @@ export const useStore = create<RemiState>((set, get) => ({
       groups: [],
       status: 'ongoing',
       winnerPlayerId: undefined,
+      statsEffect: null,
     };
-    set({ sessions: sessions.map((s) => (s.id === sessionId ? updated : s)) });
+    set({
+      players: reconciled.players,
+      sessions: sessions.map((s) => (s.id === sessionId ? updated : s)),
+    });
     return { reset: true };
   },
 
   deleteSession: async (sessionId) => {
+    const { sessions, players } = get();
+    const session = sessions.find((s) => s.id === sessionId);
+    const oldEffect = session ? appliedStatsEffect(session) : null;
+    const reconciled = reconcilePlayerStats(players, oldEffect, null);
     try {
-      await deleteSessionRow(sessionId);
+      await deleteSessionRow(sessionId, reconciled.changed);
     } catch {
       return 'Gagal menghapus sesi. Coba lagi.';
     }
-    set({ sessions: get().sessions.filter((s) => s.id !== sessionId) });
+    set({
+      players: reconciled.players,
+      sessions: get().sessions.filter((s) => s.id !== sessionId),
+    });
     return null;
   },
 

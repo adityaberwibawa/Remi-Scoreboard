@@ -1,4 +1,4 @@
-import type { GameSession } from '../types';
+import type { GameSession, Player } from '../types';
 
 jest.mock('expo-sqlite', () => ({ openDatabaseAsync: jest.fn() }));
 
@@ -38,15 +38,17 @@ describe('db babak', () => {
       id: 's1',
       title: 'Remi Malam',
       created_at: '2026-12-28T10:00:00.000Z',
-      status: 'ongoing',
+      status: 'completed',
       target_enabled: 0,
       target_score: 500,
-      winner_id: null,
+      winner_id: 'p1',
+      stats_effect_json: '{"playerIds":["p1"],"winnerId":"p1"}',
     };
     const getAllAsync = jest.fn(async (sql: string) => {
       if (sql.includes('PRAGMA table_info(rounds)')) {
         return [{ name: 'round_number' }, { name: 'scores_json' }];
       }
+      if (sql.includes('PRAGMA table_info(sessions)')) return [{ name: 'winner_id' }];
       if (sql.includes('FROM sessions')) return [sessionRow];
       if (sql.includes('FROM participants')) return [];
       if (sql.includes('FROM rounds')) {
@@ -76,8 +78,12 @@ describe('db babak', () => {
     expect(
       executed.some((sql) => sql.includes('ALTER TABLE rounds ADD COLUMN group_number')),
     ).toBe(true);
+    expect(
+      executed.some((sql) => sql.includes('ALTER TABLE sessions ADD COLUMN stats_effect_json')),
+    ).toBe(true);
     expect(executed.some((sql) => sql.includes('INSERT OR IGNORE INTO round_groups'))).toBe(true);
     expect(sessions[0].rounds[0].groupNumber).toBe(2);
+    expect(sessions[0].statsEffect).toEqual({ playerIds: ['p1'], winnerId: 'p1' });
     expect(sessions[0].groups).toEqual([
       {
         groupNumber: 2,
@@ -130,5 +136,100 @@ describe('db babak', () => {
     expect(groupIndex).toBeGreaterThanOrEqual(0);
     expect(roundIndex).toBeGreaterThan(groupIndex);
     expect(calls[roundIndex].args).toEqual(['s1', 1, '{}', 1]);
+  });
+
+  it('deleteRoundGroupAndSave menghapus babak, renumber ronde, dan menyimpan sesi serta pemain', async () => {
+    const runAsync = jest.fn().mockResolvedValue({ changes: 1, lastInsertRowId: 1 });
+    const fakeDb = makeFakeDb({ runAsync });
+    const dbModule = loadDb(fakeDb);
+    const player: Player = {
+      id: 'p1',
+      name: 'Bowo',
+      avatar: { type: 'initials', colorStyle: 'emerald' },
+      suit: '♠',
+      gamesPlayed: 2,
+      wins: 1,
+      isDealer: false,
+      createdAt: '2026-12-28T00:00:00.000Z',
+    };
+    const session: GameSession = {
+      id: 's1',
+      title: 'Remi Malam',
+      createdAt: '2026-12-28T10:00:00.000Z',
+      status: 'completed',
+      participants: [],
+      rules: { targetScoreEnabled: true, targetScore: 100 },
+      rounds: [{ roundNumber: 1, groupNumber: 1, scores: { p1: 40 } }],
+      groups: [{ groupNumber: 1, playedAt: null, location: null }],
+      winnerPlayerId: 'p1',
+      statsEffect: { playerIds: ['p1'], winnerId: 'p1' },
+    };
+
+    await dbModule.deleteRoundGroupAndSave(
+      's1',
+      2,
+      [
+        { roundNumber: 6, newRoundNumber: 4 },
+        { roundNumber: 5, newRoundNumber: 3 },
+      ],
+      session,
+      [player],
+    );
+
+    const calls = runAsync.mock.calls.map((call) => ({
+      sql: String(call[0]),
+      args: call.slice(1),
+    }));
+    expect(
+      calls.some((call) => call.sql.includes('DELETE FROM rounds WHERE session_id = ? AND group_number = ?')),
+    ).toBe(true);
+    expect(
+      calls.some(
+        (call) => call.sql.includes('DELETE FROM round_groups WHERE session_id = ? AND group_number = ?'),
+      ),
+    ).toBe(true);
+    const renumberCalls = calls.filter((call) =>
+      call.sql.includes('UPDATE rounds SET round_number = ?'),
+    );
+    expect(renumberCalls.map((call) => call.args)).toEqual([
+      [3, 's1', 5],
+      [4, 's1', 6],
+    ]);
+    const sessionUpdate = calls.find((call) => call.sql.includes('UPDATE sessions SET title'));
+    expect(sessionUpdate?.args).toEqual([
+      'Remi Malam',
+      'completed',
+      'p1',
+      '{"playerIds":["p1"],"winnerId":"p1"}',
+      's1',
+    ]);
+    expect(calls.some((call) => call.sql.includes('UPDATE players SET name'))).toBe(true);
+    expect(fakeDb.withTransactionAsync).toHaveBeenCalled();
+  });
+
+  it('resetSessionRounds mengosongkan jurnal statistik dan memperbarui pemain berubah', async () => {
+    const runAsync = jest.fn().mockResolvedValue({ changes: 1, lastInsertRowId: 1 });
+    const fakeDb = makeFakeDb({ runAsync });
+    const dbModule = loadDb(fakeDb);
+    const player: Player = {
+      id: 'p1',
+      name: 'Bowo',
+      avatar: { type: 'initials', colorStyle: 'emerald' },
+      suit: '♠',
+      gamesPlayed: 1,
+      wins: 0,
+      isDealer: false,
+      createdAt: '2026-12-28T00:00:00.000Z',
+    };
+
+    await dbModule.resetSessionRounds('s1', [player]);
+
+    const calls = runAsync.mock.calls.map((call) => ({
+      sql: String(call[0]),
+      args: call.slice(1),
+    }));
+    const sessionUpdate = calls.find((call) => call.sql.includes('UPDATE sessions SET status'));
+    expect(sessionUpdate?.args).toEqual(['ongoing', null, null, 's1']);
+    expect(calls.some((call) => call.sql.includes('UPDATE players SET name'))).toBe(true);
   });
 });

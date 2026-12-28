@@ -193,4 +193,20 @@ describe('EditRoundGroupModal', () => {
       location: { label: 'Rumah Baru' },
     });
   });
+
+  it('menampilkan tombol hapus babak dan memanggil onDelete', async () => {
+    const onDelete = jest.fn();
+    const group: RoundGroup = { groupNumber: 2, playedAt: null, location: null };
+    await render(
+      <EditRoundGroupModal
+        group={group}
+        onSave={jest.fn()}
+        onClose={jest.fn()}
+        onDelete={onDelete}
+      />,
+    );
+
+    await fireEvent.press(screen.getByRole('button', { name: 'Hapus Babak 2' }));
+    expect(onDelete).toHaveBeenCalledTimes(1);
+  });
 });

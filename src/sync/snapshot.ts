@@ -4,6 +4,7 @@
  * tidak membuat aplikasi gagal saat memulihkan.
  */
 import { toPlayedAt, toRoundLocation } from '../roundGroup';
+import { deriveStatsEffect, normalizeStatsEffect } from '../sessionStats';
 import { SUITS } from '../types';
 import type {
   Avatar,
@@ -176,7 +177,14 @@ function toSession(value: unknown, playerIds: Set<string>): GameSession | null {
   const status = SESSION_STATUSES.includes(value.status as SessionStatus)
     ? (value.status as SessionStatus)
     : 'ongoing';
-  const winnerPlayerId = nonEmptyString(value.winnerPlayerId);
+  const winnerPlayerIdRaw = nonEmptyString(value.winnerPlayerId);
+  const finalWinnerId =
+    winnerPlayerIdRaw && playerIds.has(winnerPlayerIdRaw) ? winnerPlayerIdRaw : undefined;
+  const storedEffect = normalizeStatsEffect(value.statsEffect);
+  const statsEffect =
+    status === 'completed'
+      ? storedEffect ?? deriveStatsEffect(rounds, finalWinnerId)
+      : null;
   return {
     id,
     title: title.slice(0, MAX_NAME_LENGTH),
@@ -189,7 +197,8 @@ function toSession(value: unknown, playerIds: Set<string>): GameSession | null {
     },
     rounds,
     groups,
-    winnerPlayerId: winnerPlayerId && playerIds.has(winnerPlayerId) ? winnerPlayerId : undefined,
+    winnerPlayerId: finalWinnerId,
+    statsEffect,
   };
 }
 

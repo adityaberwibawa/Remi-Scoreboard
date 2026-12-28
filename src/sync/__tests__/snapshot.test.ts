@@ -29,6 +29,39 @@ describe('parseSnapshot', () => {
     expect(snapshot.players[0].avatar).toEqual({ type: 'initials', colorStyle: 'gold' });
     expect(snapshot.sessions[0].rounds[0].scores).toEqual({ p1: 40 });
     expect(snapshot.sessions[0].winnerPlayerId).toBe('p1');
+    expect(snapshot.sessions[0].statsEffect).toEqual({ playerIds: ['p1'], winnerId: 'p1' });
+  });
+
+  it('mempertahankan statsEffect baru dan membuangnya untuk sesi berjalan', () => {
+    const snapshot = parseSnapshot({
+      players: [validPlayer],
+      sessions: [
+        {
+          ...validSession,
+          statsEffect: { playerIds: ['p1'], winnerId: 'p1' },
+        },
+        {
+          ...validSession,
+          id: 's2',
+          status: 'ongoing',
+          winnerPlayerId: undefined,
+          statsEffect: { playerIds: ['p1'], winnerId: 'p1' },
+        },
+      ],
+    });
+    expect(snapshot.sessions.find((s) => s.id === 's1')?.statsEffect).toEqual({
+      playerIds: ['p1'],
+      winnerId: 'p1',
+    });
+    expect(snapshot.sessions.find((s) => s.id === 's2')?.statsEffect).toBeNull();
+  });
+
+  it('menurunkan statsEffect dari ronde bila jurnal snapshot rusak', () => {
+    const snapshot = parseSnapshot({
+      players: [validPlayer],
+      sessions: [{ ...validSession, statsEffect: { playerIds: 'rusak' } }],
+    });
+    expect(snapshot.sessions[0].statsEffect).toEqual({ playerIds: ['p1'], winnerId: 'p1' });
   });
 
   it('mempertahankan babak, waktu, dan koordinat pada snapshot baru', () => {

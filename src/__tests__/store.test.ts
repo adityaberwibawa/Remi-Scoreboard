@@ -1,6 +1,7 @@
 import {
   clearDealerExcept,
   deleteLastRound,
+  deleteRoundGroupAndSave,
   deleteSessionRow,
   fetchPlayers,
   fetchSessions,
@@ -21,6 +22,7 @@ jest.mock('../db', () => ({
   clearDealerExcept: jest.fn(),
   deleteLastRound: jest.fn(),
   deletePlayerRow: jest.fn(),
+  deleteRoundGroupAndSave: jest.fn(),
   deleteSessionRow: jest.fn(),
   fetchPlayers: jest.fn(),
   fetchSessions: jest.fn(),
@@ -44,6 +46,7 @@ const mockedInsertPlayer = jest.mocked(insertPlayer);
 const mockedDeleteSessionRow = jest.mocked(deleteSessionRow);
 const mockedReplaceAllData = jest.mocked(replaceAllData);
 const mockedDeleteLastRound = jest.mocked(deleteLastRound);
+const mockedDeleteRoundGroupAndSave = jest.mocked(deleteRoundGroupAndSave);
 const mockedInsertRound = jest.mocked(insertRound);
 const mockedInsertRoundGroupWithRound = jest.mocked(insertRoundGroupWithRound);
 const mockedResetSessionRounds = jest.mocked(resetSessionRounds);
@@ -92,6 +95,7 @@ describe('useStore', () => {
     mockedFetchSessions.mockResolvedValue([]);
     mockedInsertPlayer.mockResolvedValue(undefined);
     mockedDeleteSessionRow.mockResolvedValue(undefined);
+    mockedDeleteRoundGroupAndSave.mockResolvedValue(undefined);
     mockedReplaceAllData.mockResolvedValue(undefined);
     mockedDeleteLastRound.mockResolvedValue(undefined);
     mockedInsertRound.mockResolvedValue(undefined);
@@ -329,15 +333,17 @@ describe('useStore', () => {
     expect(updated.groups).toEqual([session.groups[0]]);
   });
 
-  it('resetSession mengosongkan babak dan ronde', async () => {
+  it('resetSession mengosongkan babak, ronde, dan membalik statistik', async () => {
+    const statPlayer = { ...PLAYER, gamesPlayed: 3, wins: 2 };
     const session: GameSession = {
       ...SESSION,
       status: 'completed',
       winnerPlayerId: 'p1',
+      statsEffect: { playerIds: ['p1'], winnerId: 'p1' },
       rounds: [{ roundNumber: 1, groupNumber: 1, scores: { p1: 10 } }],
       groups: [{ groupNumber: 1, playedAt: PLAYED_AT, location: LOCATION }],
     };
-    useStore.setState({ players: [PLAYER], sessions: [session] });
+    useStore.setState({ players: [statPlayer], sessions: [session] });
 
     const result = await useStore.getState().resetSession(SESSION.id);
 
@@ -347,6 +353,210 @@ describe('useStore', () => {
     expect(updated.groups).toEqual([]);
     expect(updated.status).toBe('ongoing');
     expect(updated.winnerPlayerId).toBeUndefined();
+    expect(updated.statsEffect).toBeNull();
+    expect(useStore.getState().players[0]).toMatchObject({ gamesPlayed: 2, wins: 1 });
+    expect(mockedResetSessionRounds).toHaveBeenCalledWith(SESSION.id, [
+      expect.objectContaining({ id: 'p1', gamesPlayed: 2, wins: 1 }),
+    ]);
+  });
+
+  it('saveRound mencatat statsEffect dan statistik saat target tercapai', async () => {
+    const targetSession: GameSession = {
+      ...SESSION,
+      rules: { targetScoreEnabled: true, targetScore: 10 },
+    };
+    useStore.setState({ players: [PLAYER], sessions: [targetSession] });
+
+    const result = await useStore.getState().saveRound(SESSION.id, { p1: 10 });
+
+    expect(result).toEqual({ completed: true, winnerName: 'Bowo' });
+    const updated = useStore.getState().sessions[0];
+    expect(updated.status).toBe('completed');
+    expect(updated.winnerPlayerId).toBe('p1');
+    expect(updated.statsEffect).toEqual({ playerIds: ['p1'], winnerId: 'p1' });
+    expect(useStore.getState().players[0]).toMatchObject({ gamesPlayed: 1, wins: 1 });
+    expect(mockedUpdatePlayer).toHaveBeenCalledWith(
+      expect.objectContaining({ id: 'p1', gamesPlayed: 1, wins: 1 }),
+    );
+    expect(mockedUpdateSessionMeta).toHaveBeenCalledWith(
+      expect.objectContaining({
+        statsEffect: { playerIds: ['p1'], winnerId: 'p1' },
+      }),
+    );
+  });
+
+  it('deleteRoundGroup mempertahankan sesi selesai dan renumber ronde', async () => {
+    const session: GameSession = {
+      ...SESSION,
+      status: 'completed',
+      winnerPlayerId: 'p1',
+      statsEffect: { playerIds: ['p1'], winnerId: 'p1' },
+      rules: { targetScoreEnabled: true, targetScore: 100 },
+      rounds: [
+        { roundNumber: 1, groupNumber: 1, scores: { p1: 60 } },
+        { roundNumber: 2, groupNumber: 1, scores: { p1: 60 } },
+        { roundNumber: 3, groupNumber: 2, scores: { p1: 50 } },
+        { roundNumber: 4, groupNumber: 3, scores: { p1: 30 } },
+      ],
+      groups: [
+        { groupNumber: 1, playedAt: null, location: null },
+        { groupNumber: 2, playedAt: null, location: null },
+        { groupNumber: 3, playedAt: null, location: null },
+      ],
+    };
+    const statPlayer = { ...PLAYER, gamesPlayed: 3, wins: 1 };
+    useStore.setState({ players: [statPlayer], sessions: [session] });
+
+    const error = await useStore.getState().deleteRoundGroup(SESSION.id, 2);
+
+    expect(error).toBeNull();
+    const updated = useStore.getState().sessions[0];
+    expect(updated.status).toBe('completed');
+    expect(updated.winnerPlayerId).toBe('p1');
+    expect(updated.groups.map((g) => g.groupNumber)).toEqual([1, 3]);
+    expect(updated.rounds).toEqual([
+      { roundNumber: 1, groupNumber: 1, scores: { p1: 60 } },
+      { roundNumber: 2, groupNumber: 1, scores: { p1: 60 } },
+      { roundNumber: 3, groupNumber: 3, scores: { p1: 30 } },
+    ]);
+    expect(updated.statsEffect).toEqual({ playerIds: ['p1'], winnerId: 'p1' });
+    expect(useStore.getState().players[0]).toEqual(statPlayer);
+    expect(mockedDeleteRoundGroupAndSave).toHaveBeenCalledWith(
+      SESSION.id,
+      2,
+      [{ roundNumber: 4, newRoundNumber: 3 }],
+      expect.objectContaining({ status: 'completed', winnerPlayerId: 'p1' }),
+      [],
+    );
+  });
+
+  it('deleteRoundGroup membuka kembali sesi dan mengembalikan statistik bila target tidak tercapai', async () => {
+    const session: GameSession = {
+      ...SESSION,
+      status: 'completed',
+      winnerPlayerId: 'p1',
+      statsEffect: { playerIds: ['p1'], winnerId: 'p1' },
+      rules: { targetScoreEnabled: true, targetScore: 100 },
+      rounds: [
+        { roundNumber: 1, groupNumber: 1, scores: { p1: 60 } },
+        { roundNumber: 2, groupNumber: 2, scores: { p1: 50 } },
+      ],
+      groups: [
+        { groupNumber: 1, playedAt: null, location: null },
+        { groupNumber: 2, playedAt: null, location: null },
+      ],
+    };
+    const statPlayer = { ...PLAYER, gamesPlayed: 3, wins: 1 };
+    useStore.setState({ players: [statPlayer], sessions: [session] });
+
+    const error = await useStore.getState().deleteRoundGroup(SESSION.id, 1);
+
+    expect(error).toBeNull();
+    const updated = useStore.getState().sessions[0];
+    expect(updated.status).toBe('ongoing');
+    expect(updated.winnerPlayerId).toBeUndefined();
+    expect(updated.statsEffect).toBeNull();
+    expect(updated.groups.map((g) => g.groupNumber)).toEqual([2]);
+    expect(updated.rounds).toEqual([
+      { roundNumber: 1, groupNumber: 2, scores: { p1: 50 } },
+    ]);
+    expect(useStore.getState().players[0]).toMatchObject({ gamesPlayed: 2, wins: 0 });
+    expect(mockedDeleteRoundGroupAndSave).toHaveBeenCalledWith(
+      SESSION.id,
+      1,
+      [{ roundNumber: 2, newRoundNumber: 1 }],
+      expect.objectContaining({ status: 'ongoing', winnerPlayerId: undefined }),
+      [expect.objectContaining({ id: 'p1', gamesPlayed: 2, wins: 0 })],
+    );
+  });
+
+  it('deleteRoundGroup memindahkan kemenangan ke pemenang baru', async () => {
+    const p2: Player = {
+      ...PLAYER,
+      id: 'p2',
+      name: 'Andi',
+      isDealer: false,
+    };
+    const session: GameSession = {
+      ...SESSION,
+      status: 'completed',
+      winnerPlayerId: 'p1',
+      statsEffect: { playerIds: ['p1', 'p2'], winnerId: 'p1' },
+      rules: { targetScoreEnabled: true, targetScore: 100 },
+      participants: [
+        { playerId: 'p1', seatOrder: 1, isDealer: true, isActive: true },
+        { playerId: 'p2', seatOrder: 2, isDealer: false, isActive: true },
+      ],
+      rounds: [
+        { roundNumber: 1, groupNumber: 1, scores: { p1: 50, p2: 0 } },
+        { roundNumber: 2, groupNumber: 2, scores: { p1: 70, p2: 60 } },
+        { roundNumber: 3, groupNumber: 3, scores: { p1: 0, p2: 50 } },
+      ],
+      groups: [
+        { groupNumber: 1, playedAt: null, location: null },
+        { groupNumber: 2, playedAt: null, location: null },
+        { groupNumber: 3, playedAt: null, location: null },
+      ],
+    };
+    const p1 = { ...PLAYER, gamesPlayed: 5, wins: 2 };
+    const p2Stats = { ...p2, gamesPlayed: 5, wins: 1 };
+    useStore.setState({ players: [p1, p2Stats], sessions: [session] });
+
+    const error = await useStore.getState().deleteRoundGroup(SESSION.id, 1);
+
+    expect(error).toBeNull();
+    const updated = useStore.getState().sessions[0];
+    expect(updated.status).toBe('completed');
+    expect(updated.winnerPlayerId).toBe('p2');
+    expect(updated.statsEffect).toEqual({ playerIds: ['p1', 'p2'], winnerId: 'p2' });
+    expect(updated.groups.map((g) => g.groupNumber)).toEqual([2, 3]);
+    expect(updated.rounds.map((r) => r.roundNumber)).toEqual([1, 2]);
+    const players = useStore.getState().players;
+    expect(players.find((p) => p.id === 'p1')).toMatchObject({ gamesPlayed: 5, wins: 1 });
+    expect(players.find((p) => p.id === 'p2')).toMatchObject({ gamesPlayed: 5, wins: 2 });
+    expect(mockedDeleteRoundGroupAndSave).toHaveBeenCalledWith(
+      SESSION.id,
+      1,
+      [
+        { roundNumber: 2, newRoundNumber: 1 },
+        { roundNumber: 3, newRoundNumber: 2 },
+      ],
+      expect.objectContaining({ winnerPlayerId: 'p2' }),
+      expect.arrayContaining([
+        expect.objectContaining({ id: 'p1', wins: 1 }),
+        expect.objectContaining({ id: 'p2', wins: 2 }),
+      ]),
+    );
+  });
+
+  it('deleteRoundGroup mengembalikan error bila babak tidak ditemukan', async () => {
+    useStore.setState({ players: [PLAYER], sessions: [SESSION] });
+
+    const error = await useStore.getState().deleteRoundGroup(SESSION.id, 99);
+
+    expect(error).toBe('Babak tidak ditemukan.');
+    expect(mockedDeleteRoundGroupAndSave).not.toHaveBeenCalled();
+  });
+
+  it('deleteSession membalik statistik pemain untuk sesi selesai', async () => {
+    const statPlayer = { ...PLAYER, gamesPlayed: 2, wins: 1 };
+    const completed: GameSession = {
+      ...SESSION,
+      status: 'completed',
+      winnerPlayerId: 'p1',
+      statsEffect: { playerIds: ['p1'], winnerId: 'p1' },
+      rounds: [{ roundNumber: 1, groupNumber: 1, scores: { p1: 10 } }],
+      groups: [{ groupNumber: 1, playedAt: null, location: null }],
+    };
+    useStore.setState({ players: [statPlayer], sessions: [completed] });
+
+    await expect(useStore.getState().deleteSession(SESSION.id)).resolves.toBeNull();
+
+    expect(useStore.getState().players[0]).toMatchObject({ gamesPlayed: 1, wins: 0 });
+    expect(useStore.getState().sessions).toEqual([]);
+    expect(mockedDeleteSessionRow).toHaveBeenCalledWith(SESSION.id, [
+      expect.objectContaining({ id: 'p1', gamesPlayed: 1, wins: 0 }),
+    ]);
   });
 
   it('memakai write DB untuk aksi yang berhasil', async () => {

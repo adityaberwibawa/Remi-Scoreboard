@@ -1,6 +1,7 @@
 /** Lapisan SQLite: skema + CRUD. Sumber kebenaran persistensi (offline-first). */
 import * as SQLite from 'expo-sqlite';
 import { toPlayedAt, toRoundLocation } from './roundGroup';
+import { deriveStatsEffect, parseStatsEffectJson } from './sessionStats';
 import type {
   AvatarColorStyle,
   GameSession,
@@ -67,7 +68,8 @@ async function migrate(db: SQLite.SQLiteDatabase): Promise<void> {
       status TEXT NOT NULL,
       target_enabled INTEGER NOT NULL DEFAULT 0,
       target_score INTEGER NOT NULL DEFAULT 500,
-      winner_id TEXT
+      winner_id TEXT,
+      stats_effect_json TEXT
     );
     CREATE TABLE IF NOT EXISTS participants (
       session_id TEXT NOT NULL,
@@ -126,6 +128,10 @@ async function migrate(db: SQLite.SQLiteDatabase): Promise<void> {
   const roundColumns = await db.getAllAsync<{ name: string }>('PRAGMA table_info(rounds)');
   if (!roundColumns.some((column) => column.name === 'group_number')) {
     await db.execAsync('ALTER TABLE rounds ADD COLUMN group_number INTEGER NOT NULL DEFAULT 1');
+  }
+  const sessionColumns = await db.getAllAsync<{ name: string }>('PRAGMA table_info(sessions)');
+  if (!sessionColumns.some((column) => column.name === 'stats_effect_json')) {
+    await db.execAsync('ALTER TABLE sessions ADD COLUMN stats_effect_json TEXT');
   }
   await db.execAsync(
     `INSERT OR IGNORE INTO round_groups
@@ -191,8 +197,7 @@ export async function insertPlayer(p: Player): Promise<void> {
   );
 }
 
-export async function updatePlayer(p: Player): Promise<void> {
-  const db = await getDb();
+async function updatePlayerRow(db: SQLite.SQLiteDatabase, p: Player): Promise<void> {
   await db.runAsync(
     `UPDATE players SET name = ?, avatar_type = ?, avatar_color = ?, avatar_photo = ?,
      suit = ?, games_played = ?, wins = ?, is_dealer = ? WHERE id = ?`,
@@ -206,6 +211,11 @@ export async function updatePlayer(p: Player): Promise<void> {
     p.isDealer ? 1 : 0,
     p.id,
   );
+}
+
+export async function updatePlayer(p: Player): Promise<void> {
+  const db = await getDb();
+  await updatePlayerRow(db, p);
 }
 
 export async function clearDealerExcept(playerId: string | null): Promise<void> {
@@ -230,6 +240,7 @@ interface SessionRow {
   target_enabled: number;
   target_score: number;
   winner_id: string | null;
+  stats_effect_json: string | null;
 }
 
 interface ParticipantRow {
@@ -297,6 +308,12 @@ export async function fetchSessions(): Promise<GameSession[]> {
       targetScoreEnabled: s.target_enabled === 1,
       targetScore: s.target_score,
     };
+    const winnerPlayerId = s.winner_id ?? undefined;
+    const storedEffect = parseStatsEffectJson(s.stats_effect_json);
+    const statsEffect =
+      s.status === 'completed'
+        ? storedEffect ?? deriveStatsEffect(rounds, winnerPlayerId)
+        : null;
     sessions.push({
       id: s.id,
       title: s.title,
@@ -306,7 +323,8 @@ export async function fetchSessions(): Promise<GameSession[]> {
       rules,
       rounds,
       groups,
-      winnerPlayerId: s.winner_id ?? undefined,
+      winnerPlayerId,
+      statsEffect,
     });
   }
   return sessions;
@@ -315,8 +333,8 @@ export async function fetchSessions(): Promise<GameSession[]> {
 export async function insertSession(s: GameSession): Promise<void> {
   const db = await getDb();
   await db.runAsync(
-    `INSERT INTO sessions (id, title, created_at, status, target_enabled, target_score, winner_id)
-     VALUES (?, ?, ?, ?, ?, ?, ?)`,
+    `INSERT INTO sessions (id, title, created_at, status, target_enabled, target_score, winner_id, stats_effect_json)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
     s.id,
     s.title,
     s.createdAt,
@@ -324,6 +342,7 @@ export async function insertSession(s: GameSession): Promise<void> {
     s.rules.targetScoreEnabled ? 1 : 0,
     s.rules.targetScore,
     s.winnerPlayerId ?? null,
+    s.statsEffect ? JSON.stringify(s.statsEffect) : null,
   );
   for (const p of s.participants) {
     await db.runAsync(
@@ -338,15 +357,20 @@ export async function insertSession(s: GameSession): Promise<void> {
   }
 }
 
-export async function updateSessionMeta(s: GameSession): Promise<void> {
-  const db = await getDb();
+async function updateSessionMetaRow(db: SQLite.SQLiteDatabase, s: GameSession): Promise<void> {
   await db.runAsync(
-    'UPDATE sessions SET title = ?, status = ?, winner_id = ? WHERE id = ?',
+    'UPDATE sessions SET title = ?, status = ?, winner_id = ?, stats_effect_json = ? WHERE id = ?',
     s.title,
     s.status,
     s.winnerPlayerId ?? null,
+    s.statsEffect ? JSON.stringify(s.statsEffect) : null,
     s.id,
   );
+}
+
+export async function updateSessionMeta(s: GameSession): Promise<void> {
+  const db = await getDb();
+  await updateSessionMetaRow(db, s);
 }
 
 async function insertRoundRow(
@@ -460,27 +484,74 @@ export async function deleteLastRound(sessionId: string, roundNumber: number): P
   });
 }
 
-export async function resetSessionRounds(sessionId: string): Promise<void> {
+export interface RoundNumberChange {
+  roundNumber: number;
+  newRoundNumber: number;
+}
+
+export async function deleteRoundGroupAndSave(
+  sessionId: string,
+  groupNumber: number,
+  renumbering: RoundNumberChange[],
+  session: GameSession,
+  changedPlayers: Player[],
+): Promise<void> {
+  const db = await getDb();
+  await db.withTransactionAsync(async () => {
+    await db.runAsync(
+      'DELETE FROM rounds WHERE session_id = ? AND group_number = ?',
+      sessionId,
+      groupNumber,
+    );
+    await db.runAsync(
+      'DELETE FROM round_groups WHERE session_id = ? AND group_number = ?',
+      sessionId,
+      groupNumber,
+    );
+    const ordered = [...renumbering].sort((a, b) => a.roundNumber - b.roundNumber);
+    for (const change of ordered) {
+      await db.runAsync(
+        'UPDATE rounds SET round_number = ? WHERE session_id = ? AND round_number = ?',
+        change.newRoundNumber,
+        sessionId,
+        change.roundNumber,
+      );
+    }
+    await updateSessionMetaRow(db, session);
+    for (const player of changedPlayers) await updatePlayerRow(db, player);
+  });
+}
+
+export async function resetSessionRounds(
+  sessionId: string,
+  changedPlayers: Player[] = [],
+): Promise<void> {
   const db = await getDb();
   await db.withTransactionAsync(async () => {
     await db.runAsync('DELETE FROM rounds WHERE session_id = ?', sessionId);
     await db.runAsync('DELETE FROM round_groups WHERE session_id = ?', sessionId);
     await db.runAsync(
-      'UPDATE sessions SET status = ?, winner_id = ? WHERE id = ?',
+      'UPDATE sessions SET status = ?, winner_id = ?, stats_effect_json = ? WHERE id = ?',
       'ongoing',
+      null,
       null,
       sessionId,
     );
+    for (const player of changedPlayers) await updatePlayerRow(db, player);
   });
 }
 
-export async function deleteSessionRow(sessionId: string): Promise<void> {
+export async function deleteSessionRow(
+  sessionId: string,
+  changedPlayers: Player[] = [],
+): Promise<void> {
   const db = await getDb();
   await db.withTransactionAsync(async () => {
     await db.runAsync('DELETE FROM rounds WHERE session_id = ?', sessionId);
     await db.runAsync('DELETE FROM round_groups WHERE session_id = ?', sessionId);
     await db.runAsync('DELETE FROM participants WHERE session_id = ?', sessionId);
     await db.runAsync('DELETE FROM sessions WHERE id = ?', sessionId);
+    for (const player of changedPlayers) await updatePlayerRow(db, player);
   });
 }
 

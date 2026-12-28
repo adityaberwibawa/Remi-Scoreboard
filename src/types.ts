@@ -62,6 +62,11 @@ export interface SessionRules {
   targetScore: number;
 }
 
+export interface SessionStatsEffect {
+  playerIds: string[];
+  winnerId?: string;
+}
+
 export interface GameSession {
   id: string;
   title: string;
@@ -72,6 +77,7 @@ export interface GameSession {
   rounds: Round[];
   groups: RoundGroup[];
   winnerPlayerId?: string;
+  statsEffect?: SessionStatsEffect | null;
 }
 
 export interface RankEntry {
