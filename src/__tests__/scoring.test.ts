@@ -23,9 +23,10 @@ function makeSession(): GameSession {
     ],
     rules: { targetScoreEnabled: true, targetScore: 100 },
     rounds: [
-      { roundNumber: 1, scores: { a: 20, b: 15, c: 30 } },
-      { roundNumber: 2, scores: { a: -10, b: 40 } },
+      { roundNumber: 1, groupNumber: 1, scores: { a: 20, b: 15, c: 30 } },
+      { roundNumber: 2, groupNumber: 1, scores: { a: -10, b: 40 } },
     ],
+    groups: [{ groupNumber: 1, playedAt: null, location: null }],
   };
 }
 
@@ -45,7 +46,7 @@ describe('ranking', () => {
 
   it('memberi rank sama untuk total seri', () => {
     const s = makeSession();
-    s.rounds = [{ roundNumber: 1, scores: { a: 10, b: 10 } }];
+    s.rounds = [{ roundNumber: 1, groupNumber: 1, scores: { a: 10, b: 10 } }];
     const ranks = ranking(s);
     expect(ranks.map((r) => r.rank)).toEqual([1, 1]);
   });

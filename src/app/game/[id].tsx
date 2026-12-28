@@ -16,14 +16,23 @@ import { AppButton } from '../../components/AppButton';
 import { AppHeader } from '../../components/AppHeader';
 import { ConfirmSheet } from '../../components/ConfirmSheet';
 import { DataErrorBanner } from '../../components/DataErrorBanner';
+import { EditRoundGroupModal } from '../../components/EditRoundGroupModal';
 import { EmptyState } from '../../components/EmptyState';
 import { PlayerAvatar } from '../../components/PlayerAvatar';
 import { RankingModal } from '../../components/RankingModal';
+import { RoundGroupHeader } from '../../components/RoundGroupHeader';
 import { ScoreModal, type ScoreModalPlayer } from '../../components/ScoreModal';
 import { Colors, Common, FontFamily, MIN_TOUCH, PressedStyle, Radius, Soft } from '../../theme';
 import { ranking, totals } from '../../scoring';
+import { formatUndoRoundMessage, groupRounds, nextGroupNumber } from '../../roundGroup';
 import { useStore } from '../../store';
-import type { Participant, Player, Round } from '../../types';
+import type {
+  Participant,
+  Player,
+  Round,
+  RoundGroupInput,
+  RoundGroupMetadata,
+} from '../../types';
 
 const ROW_H = 52;
 const HEAD_H = 96;
@@ -238,16 +247,22 @@ export default function GameScreen() {
   const undoLastRound = useStore((s) => s.undoLastRound);
   const resetSession = useStore((s) => s.resetSession);
   const deleteSession = useStore((s) => s.deleteSession);
+  const updateRoundGroup = useStore((s) => s.updateRoundGroup);
+  const deleteRoundGroup = useStore((s) => s.deleteRoundGroup);
 
   const [editTarget, setEditTarget] = useState<EditTarget | null>(null);
+  const [editGroupNumber, setEditGroupNumber] = useState<number | null>(null);
   const [showRanking, setShowRanking] = useState(false);
   const [showMenu, setShowMenu] = useState(false);
   const [confirmUndo, setConfirmUndo] = useState(false);
   const [confirmReset, setConfirmReset] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
+  const [confirmDeleteGroup, setConfirmDeleteGroup] = useState(false);
   const [winner, setWinner] = useState<string | null>(null);
   const [toast, setToast] = useState<{ text: string; tone: 'success' | 'error' } | null>(null);
   const [savingRound, setSavingRound] = useState(false);
+  const [savingGroup, setSavingGroup] = useState(false);
+  const [deletingGroup, setDeletingGroup] = useState(false);
   const [undoing, setUndoing] = useState(false);
   const [headH, setHeadH] = useState(HEAD_H);
   const toastTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -281,6 +296,10 @@ export default function GameScreen() {
   }, [ranks]);
   const playerById = useMemo(() => new Map(players.map((p) => [p.id, p])), [players]);
   const ongoing = session?.status === 'ongoing';
+  const sections = useMemo(
+    () => (session ? groupRounds(session.rounds, session.groups) : []),
+    [session],
+  );
 
   const announce = useCallback((message: string, tone: 'success' | 'error' = 'success') => {
     setToast({ text: message, tone });
@@ -305,6 +324,10 @@ export default function GameScreen() {
   const closeScoreModal = useCallback(() => {
     if (!savingRound) setEditTarget(null);
   }, [savingRound]);
+  const openEditGroup = useCallback((groupNumber: number) => setEditGroupNumber(groupNumber), []);
+  const closeEditGroup = useCallback(() => {
+    if (!savingGroup && !deletingGroup) setEditGroupNumber(null);
+  }, [deletingGroup, savingGroup]);
 
   const goNewGame = useCallback(() => {
     setShowMenu(false);
@@ -332,10 +355,13 @@ export default function GameScreen() {
   }, []);
 
   const handleSaveScores = useCallback(
-    async (scores: Record<string, number>) => {
+    async (scores: Record<string, number>, newGroup?: RoundGroupInput) => {
       if (!session || !editTarget || savingRound) return;
       setSavingRound(true);
-      const res = await saveRound(session.id, scores, editTarget.roundNumber ?? undefined);
+      const res = await saveRound(session.id, scores, {
+        editRoundNumber: editTarget.roundNumber ?? undefined,
+        newGroup,
+      });
       setSavingRound(false);
       if (res.error) {
         announce(res.error, 'error');
@@ -354,6 +380,45 @@ export default function GameScreen() {
     },
     [announce, editTarget, saveRound, savingRound, session],
   );
+
+  const handleSaveGroup = useCallback(
+    async (metadata: RoundGroupMetadata) => {
+      if (!session || editGroupNumber == null || savingGroup || deletingGroup) return;
+      setSavingGroup(true);
+      const error = await updateRoundGroup(session.id, editGroupNumber, metadata);
+      setSavingGroup(false);
+      if (error) {
+        announce(error, 'error');
+        return;
+      }
+      setEditGroupNumber(null);
+      announce('Info babak disimpan.');
+    },
+    [announce, deletingGroup, editGroupNumber, savingGroup, session, updateRoundGroup],
+  );
+
+  const askDeleteGroup = useCallback(() => setConfirmDeleteGroup(true), []);
+
+  const handleDeleteGroup = useCallback(async () => {
+    if (!session || editGroupNumber == null || deletingGroup) return;
+    const deletedNumber = editGroupNumber;
+    const wasCompleted = session.status === 'completed';
+    setConfirmDeleteGroup(false);
+    setDeletingGroup(true);
+    const error = await deleteRoundGroup(session.id, deletedNumber);
+    setDeletingGroup(false);
+    if (error) {
+      announce(error, 'error');
+      return;
+    }
+    setEditGroupNumber(null);
+    const latest = useStore.getState().sessions.find((s) => s.id === session.id);
+    announce(
+      wasCompleted && latest?.status === 'ongoing'
+        ? `Babak ${deletedNumber} dihapus. Sesi kembali berjalan.`
+        : `Babak ${deletedNumber} dihapus.`,
+    );
+  }, [announce, deleteRoundGroup, deletingGroup, editGroupNumber, session]);
 
   const handleUndo = useCallback(async () => {
     if (!session || undoing) return;
@@ -435,13 +500,37 @@ export default function GameScreen() {
   const minCol = isWide ? 104 : MIN_COL_W;
   const colWidth = Math.max(minCol, paneWidth / Math.max(1, activeParts.length));
   const lastRound = session.rounds.reduce((m, r) => Math.max(m, r.roundNumber), 0);
+  const activeGroup = session.groups[session.groups.length - 1] ?? null;
+  const nextGroupNum = nextGroupNumber(session.groups);
+  const editGroup =
+    editGroupNumber != null
+      ? session.groups.find((g) => g.groupNumber === editGroupNumber) ?? null
+      : null;
 
+  const editRoundGroupNumber =
+    editTarget?.roundNumber != null
+      ? session.rounds.find((r) => r.roundNumber === editTarget.roundNumber)?.groupNumber ??
+        activeGroup?.groupNumber ??
+        1
+      : activeGroup?.groupNumber ?? 1;
   const editRoundLabel =
     editTarget?.roundNumber != null
-      ? `Ronde ${editTarget.roundNumber}${
+      ? `Ronde ${editTarget.roundNumber} • Babak ${editRoundGroupNumber}${
           editTarget.playerId ? ` • ${nameOf(editTarget.playerId)}` : ''
         }`
-      : `Ronde ${session.rounds.length + 1}`;
+      : `Ronde ${session.rounds.length + 1} • Babak ${activeGroup?.groupNumber ?? 1}`;
+  const editGroupRoundCount =
+    editGroupNumber != null
+      ? session.rounds.filter((r) => r.groupNumber === editGroupNumber).length
+      : 0;
+  const deleteGroupMessage =
+    editGroupNumber == null
+      ? ''
+      : `Babak ${editGroupNumber} beserta ${editGroupRoundCount} ronde dan skornya akan dihapus.${
+          session.status === 'completed'
+            ? ' Pemenang, status sesi, dan statistik pemain akan dihitung ulang.'
+            : ''
+        } Tindakan ini tidak bisa dibatalkan.`;
 
   return (
     <View style={Common.screen}>
@@ -494,24 +583,32 @@ export default function GameScreen() {
           </View>
         ) : (
           <ScrollView style={styles.bodyScroll} showsVerticalScrollIndicator={false}>
-            <View style={styles.bodyRow}>
-              <View style={styles.leftCol}>
-                <RoundLabels rounds={session.rounds} lastRound={lastRound} />
+            {sections.map((section) => (
+              <View key={section.group.groupNumber}>
+                <RoundGroupHeader
+                  group={section.group}
+                  onPress={(group) => openEditGroup(group.groupNumber)}
+                />
+                <View style={styles.bodyRow}>
+                  <View style={styles.leftCol}>
+                    <RoundLabels rounds={section.rounds} lastRound={lastRound} />
+                  </View>
+                  <View style={styles.rightPane}>
+                    {section.rounds.map((round) => (
+                      <GridRow
+                        key={round.roundNumber}
+                        round={round}
+                        activeParts={activeParts}
+                        playerById={playerById}
+                        colWidth={colWidth}
+                        ongoing={ongoing}
+                        onEditCell={openEditCell}
+                      />
+                    ))}
+                  </View>
+                </View>
               </View>
-              <View style={styles.rightPane}>
-                {session.rounds.map((round) => (
-                  <GridRow
-                    key={round.roundNumber}
-                    round={round}
-                    activeParts={activeParts}
-                    playerById={playerById}
-                    colWidth={colWidth}
-                    ongoing={ongoing}
-                    onEditCell={openEditCell}
-                  />
-                ))}
-              </View>
-            </View>
+            ))}
           </ScrollView>
         )}
       </View>
@@ -564,8 +661,21 @@ export default function GameScreen() {
           players={modalPlayers}
           saveLabel={editTarget.roundNumber == null ? 'Simpan Skor Ronde' : 'Simpan Perubahan'}
           saving={savingRound}
+          nextGroupNumber={editTarget.roundNumber == null ? nextGroupNum : undefined}
+          activeGroup={activeGroup}
+          previousLocation={activeGroup?.location ?? null}
           onSave={handleSaveScores}
           onClose={closeScoreModal}
+        />
+      ) : null}
+      {editGroup ? (
+        <EditRoundGroupModal
+          group={editGroup}
+          saving={savingGroup}
+          deleting={deletingGroup}
+          onSave={handleSaveGroup}
+          onClose={closeEditGroup}
+          onDelete={askDeleteGroup}
         />
       ) : null}
       <RankingModal
@@ -645,7 +755,7 @@ export default function GameScreen() {
       <ConfirmSheet
         visible={confirmUndo}
         title="Hapus Ronde Terakhir?"
-        message={`Ronde ${session.rounds.length} beserta semua skornya akan dihapus. Tindakan ini tidak bisa dibatalkan.`}
+        message={formatUndoRoundMessage(session)}
         confirmLabel="Hapus Ronde"
         destructive
         onCancel={() => setConfirmUndo(false)}
@@ -654,16 +764,25 @@ export default function GameScreen() {
       <ConfirmSheet
         visible={confirmReset}
         title="Reset Sesi Ini?"
-        message="Semua ronde dan skor akan dihapus, lalu sesi kembali ke ronde 1."
+        message="Semua ronde, babak, dan skor akan dihapus, lalu sesi kembali ke ronde 1."
         confirmLabel="Reset Sesi"
         destructive
         onCancel={() => setConfirmReset(false)}
         onConfirm={handleResetSession}
       />
       <ConfirmSheet
+        visible={confirmDeleteGroup}
+        title="Hapus Babak Ini?"
+        message={deleteGroupMessage}
+        confirmLabel="Hapus Babak"
+        destructive
+        onCancel={() => setConfirmDeleteGroup(false)}
+        onConfirm={handleDeleteGroup}
+      />
+      <ConfirmSheet
         visible={confirmDelete}
         title="Hapus Sesi Ini?"
-        message={`${session.title} beserta semua ronde skornya akan dihapus permanen.`}
+        message={`${session.title} beserta semua ronde, babak, dan skor akan dihapus permanen.`}
         confirmLabel="Hapus Sesi"
         destructive
         onCancel={() => setConfirmDelete(false)}

@@ -4,19 +4,24 @@ import {
   clearDealerExcept,
   deleteLastRound,
   deletePlayerRow,
+  deleteRoundGroupAndSave,
   deleteSessionRow,
   fetchPlayers,
   fetchSessions,
   getDb,
   insertPlayer,
   insertRound,
+  insertRoundGroupWithRound,
   insertSession,
   replaceAllData,
   resetSessionRounds,
   updatePlayer,
   updateRound,
+  updateRoundGroupRow,
   updateSessionMeta,
+  type RoundNumberChange,
 } from './db';
+import { nextGroupNumber, toPlayedAt, toRoundLocation } from './roundGroup';
 import {
   checkTargetReached,
   defaultSessionTitle,
@@ -24,13 +29,29 @@ import {
   nextSuit,
   validatePlayerName,
 } from './scoring';
-import { Avatar, GameSession, newId, Player, SessionRules, Suit } from './types';
+import { appliedStatsEffect, deriveStatsEffect, reconcilePlayerStats } from './sessionStats';
+import {
+  Avatar,
+  GameSession,
+  newId,
+  Player,
+  RoundGroup,
+  RoundGroupInput,
+  RoundGroupMetadata,
+  SessionRules,
+  Suit,
+} from './types';
 
 interface CreateSessionInput {
   title?: string;
   playerIds: string[];
   dealerPlayerId?: string;
   rules: SessionRules;
+}
+
+export interface SaveRoundOptions {
+  editRoundNumber?: number;
+  newGroup?: RoundGroupInput;
 }
 
 interface RemiState {
@@ -53,8 +74,14 @@ interface RemiState {
   saveRound: (
     sessionId: string,
     scores: Record<string, number>,
-    editRoundNumber?: number,
+    options?: SaveRoundOptions,
   ) => Promise<{ completed: boolean; winnerName?: string; error?: string }>;
+  updateRoundGroup: (
+    sessionId: string,
+    groupNumber: number,
+    metadata: RoundGroupMetadata,
+  ) => Promise<string | null>;
+  deleteRoundGroup: (sessionId: string, groupNumber: number) => Promise<string | null>;
   undoLastRound: (sessionId: string) => Promise<{ undone: boolean; error?: string }>;
   resetSession: (sessionId: string) => Promise<{ reset: boolean; error?: string }>;
   deleteSession: (sessionId: string) => Promise<string | null>;
@@ -214,6 +241,8 @@ export const useStore = create<RemiState>((set, get) => ({
       })),
       rules: input.rules,
       rounds: [],
+      groups: [],
+      statsEffect: null,
     };
     try {
       await insertSession(session);
@@ -238,50 +267,75 @@ export const useStore = create<RemiState>((set, get) => ({
     return null;
   },
 
-  saveRound: async (sessionId, scores, editRoundNumber) => {
+  saveRound: async (sessionId, scores, options) => {
     const { sessions, players } = get();
     const session = sessions.find((s) => s.id === sessionId);
     if (!session || session.status !== 'ongoing') return { completed: false };
+    const editRoundNumber = options?.editRoundNumber;
+    let pendingGroup: { playedAt: string; location: RoundGroup['location'] } | null = null;
+    if (editRoundNumber == null && options?.newGroup) {
+      const playedAt = toPlayedAt(options.newGroup.playedAt);
+      if (!playedAt) return { completed: false, error: 'Waktu babak tidak valid.' };
+      pendingGroup = { playedAt, location: toRoundLocation(options.newGroup.location) };
+    }
     try {
       let rounds = session.rounds;
+      let groups = session.groups;
       if (editRoundNumber != null) {
+        const existing = session.rounds.find((r) => r.roundNumber === editRoundNumber);
         rounds = rounds.map((r) =>
           r.roundNumber === editRoundNumber ? { ...r, scores: { ...r.scores, ...scores } } : r,
         );
         await updateRound(sessionId, editRoundNumber, {
-          ...session.rounds.find((r) => r.roundNumber === editRoundNumber)?.scores,
+          ...existing?.scores,
           ...scores,
         });
       } else {
         const roundNumber = rounds.length + 1;
-        rounds = [...rounds, { roundNumber, scores }];
-        await insertRound(sessionId, roundNumber, scores);
+        if (pendingGroup) {
+          const group: RoundGroup = {
+            groupNumber: nextGroupNumber(groups),
+            playedAt: pendingGroup.playedAt,
+            location: pendingGroup.location,
+          };
+          await insertRoundGroupWithRound(sessionId, group, roundNumber, scores);
+          groups = [...groups, group];
+          rounds = [...rounds, { roundNumber, scores, groupNumber: group.groupNumber }];
+        } else if (groups.length === 0) {
+          const group: RoundGroup = {
+            groupNumber: 1,
+            playedAt: new Date().toISOString(),
+            location: null,
+          };
+          await insertRoundGroupWithRound(sessionId, group, roundNumber, scores);
+          groups = [group];
+          rounds = [...rounds, { roundNumber, scores, groupNumber: group.groupNumber }];
+        } else {
+          const active = groups.reduce((max, group) =>
+            group.groupNumber > max.groupNumber ? group : max,
+          );
+          await insertRound(sessionId, roundNumber, scores, active.groupNumber);
+          rounds = [...rounds, { roundNumber, scores, groupNumber: active.groupNumber }];
+        }
       }
-      let updated: GameSession = { ...session, rounds };
+      let updated: GameSession = { ...session, rounds, groups, statsEffect: null };
       const winnerId = checkTargetReached(updated);
       if (winnerId) {
-        updated = { ...updated, status: 'completed', winnerPlayerId: winnerId };
-        const winner = players.find((p) => p.id === winnerId);
-        const touched = new Set(Object.keys(scores));
-        const withStats = players.map((p) => {
-          if (!touched.has(p.id)) return p;
-          return {
-            ...p,
-            gamesPlayed: p.gamesPlayed + 1,
-            wins: p.id === winnerId ? p.wins + 1 : p.wins,
-          };
-        });
-        for (const p of withStats) {
-          const before = players.find((b) => b.id === p.id);
-          if (before && (before.gamesPlayed !== p.gamesPlayed || before.wins !== p.wins)) {
-            await updatePlayer(p);
-          }
-        }
+        const newEffect = deriveStatsEffect(updated.rounds, winnerId);
+        const reconciled = reconcilePlayerStats(players, null, newEffect);
+        updated = {
+          ...updated,
+          status: 'completed',
+          winnerPlayerId: winnerId,
+          statsEffect: newEffect,
+        };
+        for (const p of reconciled.changed) await updatePlayer(p);
         await updateSessionMeta(updated);
         set({
-          players: withStats,
+          players: reconciled.players,
           sessions: get().sessions.map((s) => (s.id === sessionId ? updated : s)),
         });
+        const winner = players.find((p) => p.id === winnerId);
         return { completed: true, winnerName: winner?.name };
       }
       await updateSessionMeta(updated);
@@ -290,6 +344,87 @@ export const useStore = create<RemiState>((set, get) => ({
     } catch {
       return { completed: false, error: 'Gagal menyimpan ronde. Coba lagi.' };
     }
+  },
+
+  updateRoundGroup: async (sessionId, groupNumber, metadata) => {
+    const { sessions } = get();
+    const session = sessions.find((s) => s.id === sessionId);
+    const existing = session?.groups.find((g) => g.groupNumber === groupNumber);
+    if (!session || !existing) return 'Babak tidak ditemukan.';
+    let playedAt: string | null = null;
+    if (metadata.playedAt !== null) {
+      playedAt = toPlayedAt(metadata.playedAt);
+      if (!playedAt) return 'Waktu babak tidak valid.';
+    }
+    const group: RoundGroup = {
+      groupNumber,
+      playedAt,
+      location: toRoundLocation(metadata.location),
+    };
+    try {
+      await updateRoundGroupRow(sessionId, group);
+    } catch {
+      return 'Gagal menyimpan info babak. Coba lagi.';
+    }
+    const updated: GameSession = {
+      ...session,
+      groups: session.groups.map((g) => (g.groupNumber === groupNumber ? group : g)),
+    };
+    set({ sessions: get().sessions.map((s) => (s.id === sessionId ? updated : s)) });
+    return null;
+  },
+
+  deleteRoundGroup: async (sessionId, groupNumber) => {
+    const { sessions, players } = get();
+    const session = sessions.find((s) => s.id === sessionId);
+    const group = session?.groups.find((g) => g.groupNumber === groupNumber);
+    if (!session || !group) return 'Babak tidak ditemukan.';
+    const oldEffect = appliedStatsEffect(session);
+    const remaining = session.rounds
+      .filter((r) => r.groupNumber !== groupNumber)
+      .sort((a, b) => a.roundNumber - b.roundNumber);
+    const renumbering: RoundNumberChange[] = [];
+    const rounds = remaining.map((round, index) => {
+      const newRoundNumber = index + 1;
+      if (round.roundNumber === newRoundNumber) return round;
+      renumbering.push({ roundNumber: round.roundNumber, newRoundNumber });
+      return { ...round, roundNumber: newRoundNumber };
+    });
+    const groups = session.groups
+      .filter((g) => g.groupNumber !== groupNumber)
+      .sort((a, b) => a.groupNumber - b.groupNumber);
+    const base: GameSession = { ...session, rounds, groups };
+    let winnerId: string | undefined;
+    let nextStatus: GameSession['status'] = session.status;
+    if (session.status === 'completed') {
+      const remainingWinner = checkTargetReached(base);
+      winnerId = remainingWinner ?? undefined;
+      nextStatus = remainingWinner ? 'completed' : 'ongoing';
+    }
+    const newEffect = nextStatus === 'completed' ? deriveStatsEffect(rounds, winnerId) : null;
+    const updated: GameSession = {
+      ...base,
+      status: nextStatus,
+      winnerPlayerId: winnerId,
+      statsEffect: newEffect,
+    };
+    const reconciled = reconcilePlayerStats(players, oldEffect, newEffect);
+    try {
+      await deleteRoundGroupAndSave(
+        sessionId,
+        groupNumber,
+        renumbering,
+        updated,
+        reconciled.changed,
+      );
+    } catch {
+      return 'Gagal menghapus babak. Coba lagi.';
+    }
+    set({
+      players: reconciled.players,
+      sessions: get().sessions.map((s) => (s.id === sessionId ? updated : s)),
+    });
+    return null;
   },
 
   undoLastRound: async (sessionId) => {
@@ -304,39 +439,59 @@ export const useStore = create<RemiState>((set, get) => ({
     } catch {
       return { undone: false, error: 'Gagal menghapus ronde terakhir. Coba lagi.' };
     }
-    const updated: GameSession = { ...session, rounds: session.rounds.slice(0, -1) };
+    const remainingRounds = session.rounds.slice(0, -1);
+    const remainingGroupNumbers = new Set(remainingRounds.map((r) => r.groupNumber));
+    const updated: GameSession = {
+      ...session,
+      rounds: remainingRounds,
+      groups: session.groups.filter((g) => remainingGroupNumbers.has(g.groupNumber)),
+    };
     set({ sessions: sessions.map((s) => (s.id === sessionId ? updated : s)) });
     return { undone: true };
   },
 
   resetSession: async (sessionId) => {
-    const { sessions } = get();
+    const { sessions, players } = get();
     const session = sessions.find((s) => s.id === sessionId);
     if (!session || session.rounds.length === 0) {
       return { reset: false };
     }
+    const oldEffect = appliedStatsEffect(session);
+    const reconciled = reconcilePlayerStats(players, oldEffect, null);
     try {
-      await resetSessionRounds(sessionId);
+      await resetSessionRounds(sessionId, reconciled.changed);
     } catch {
       return { reset: false, error: 'Gagal mengreset sesi. Coba lagi.' };
     }
     const updated: GameSession = {
       ...session,
       rounds: [],
+      groups: [],
       status: 'ongoing',
       winnerPlayerId: undefined,
+      statsEffect: null,
     };
-    set({ sessions: sessions.map((s) => (s.id === sessionId ? updated : s)) });
+    set({
+      players: reconciled.players,
+      sessions: sessions.map((s) => (s.id === sessionId ? updated : s)),
+    });
     return { reset: true };
   },
 
   deleteSession: async (sessionId) => {
+    const { sessions, players } = get();
+    const session = sessions.find((s) => s.id === sessionId);
+    const oldEffect = session ? appliedStatsEffect(session) : null;
+    const reconciled = reconcilePlayerStats(players, oldEffect, null);
     try {
-      await deleteSessionRow(sessionId);
+      await deleteSessionRow(sessionId, reconciled.changed);
     } catch {
       return 'Gagal menghapus sesi. Coba lagi.';
     }
-    set({ sessions: get().sessions.filter((s) => s.id !== sessionId) });
+    set({
+      players: reconciled.players,
+      sessions: get().sessions.filter((s) => s.id !== sessionId),
+    });
     return null;
   },
 
