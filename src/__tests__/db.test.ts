@@ -25,7 +25,7 @@ function makeFakeDb(options: FakeDbOptions = {}) {
 function loadDb(fakeDb: ReturnType<typeof makeFakeDb>) {
   const sqlite = jest.requireMock('expo-sqlite') as { openDatabaseAsync: jest.Mock };
   sqlite.openDatabaseAsync.mockResolvedValue(fakeDb);
-  return require('../db') as typeof import('../db');
+  return jest.requireActual<typeof import('../db')>('../db');
 }
 
 describe('db babak', () => {

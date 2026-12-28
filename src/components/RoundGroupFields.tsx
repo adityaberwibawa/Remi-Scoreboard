@@ -23,12 +23,15 @@ export function RoundGroupFields({
   const [locating, setLocating] = useState(false);
   const [locationError, setLocationError] = useState<string | null>(null);
   const valueRef = useRef(value);
-  valueRef.current = value;
   const onChangeRef = useRef(onChange);
-  onChangeRef.current = onChange;
   const touchedRef = useRef(false);
   const mountedRef = useRef(true);
   const fallbackRef = useRef(fallbackLocation);
+
+  useEffect(() => {
+    valueRef.current = value;
+    onChangeRef.current = onChange;
+  }, [value, onChange]);
 
   useEffect(() => {
     mountedRef.current = true;

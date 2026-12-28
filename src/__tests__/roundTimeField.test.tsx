@@ -1,10 +1,10 @@
 import { Platform } from 'react-native';
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import { RoundTimeField } from '../components/RoundTimeField';
-import {
-  fromDateTimeLocalValue,
-  toDateTimeLocalValue,
-} from '../components/RoundTimeField.web';
+
+const { fromDateTimeLocalValue, toDateTimeLocalValue } = jest.requireActual<
+  typeof import('../components/RoundTimeField.web')
+>('../components/RoundTimeField.web');
 
 const mockFixed = new Date(2026, 11, 28, 19, 30);
 
