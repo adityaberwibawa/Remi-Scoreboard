@@ -1,5 +1,6 @@
 /** Lapisan SQLite: skema + CRUD. Sumber kebenaran persistensi (offline-first). */
 import * as SQLite from 'expo-sqlite';
+import { toPlayedAt, toRoundLocation } from './roundGroup';
 import type {
   AvatarColorStyle,
   GameSession,
@@ -9,6 +10,7 @@ import type {
   Participant,
   Player,
   Round,
+  RoundGroup,
   SessionRules,
   Suit,
 } from './types';
@@ -79,7 +81,17 @@ async function migrate(db: SQLite.SQLiteDatabase): Promise<void> {
       session_id TEXT NOT NULL,
       round_number INTEGER NOT NULL,
       scores_json TEXT NOT NULL,
+      group_number INTEGER NOT NULL DEFAULT 1,
       PRIMARY KEY (session_id, round_number)
+    );
+    CREATE TABLE IF NOT EXISTS round_groups (
+      session_id TEXT NOT NULL,
+      group_number INTEGER NOT NULL,
+      played_at TEXT,
+      location_label TEXT,
+      location_latitude REAL,
+      location_longitude REAL,
+      PRIMARY KEY (session_id, group_number)
     );
     CREATE TABLE IF NOT EXISTS template_cache (
       id INTEGER PRIMARY KEY NOT NULL CHECK (id = 1),
@@ -111,6 +123,15 @@ async function migrate(db: SQLite.SQLiteDatabase): Promise<void> {
       updated_at TEXT NOT NULL
     );
   `);
+  const roundColumns = await db.getAllAsync<{ name: string }>('PRAGMA table_info(rounds)');
+  if (!roundColumns.some((column) => column.name === 'group_number')) {
+    await db.execAsync('ALTER TABLE rounds ADD COLUMN group_number INTEGER NOT NULL DEFAULT 1');
+  }
+  await db.execAsync(
+    `INSERT OR IGNORE INTO round_groups
+      (session_id, group_number, played_at, location_label, location_latitude, location_longitude)
+     SELECT DISTINCT session_id, group_number, NULL, NULL, NULL, NULL FROM rounds`,
+  );
   // Bersihkan riwayat lama dari versi sebelum pruning diperkenalkan.
   await pruneGeofenceEventsWithDb(db);
 }
@@ -221,6 +242,15 @@ interface ParticipantRow {
 interface RoundRow {
   round_number: number;
   scores_json: string;
+  group_number: number;
+}
+
+interface RoundGroupRow {
+  group_number: number;
+  played_at: string | null;
+  location_label: string | null;
+  location_latitude: number | null;
+  location_longitude: number | null;
 }
 
 export async function fetchSessions(): Promise<GameSession[]> {
@@ -235,7 +265,12 @@ export async function fetchSessions(): Promise<GameSession[]> {
       s.id,
     );
     const roundRows = await db.getAllAsync<RoundRow>(
-      'SELECT round_number, scores_json FROM rounds WHERE session_id = ? ORDER BY round_number ASC',
+      'SELECT round_number, scores_json, group_number FROM rounds WHERE session_id = ? ORDER BY round_number ASC',
+      s.id,
+    );
+    const groupRows = await db.getAllAsync<RoundGroupRow>(
+      `SELECT group_number, played_at, location_label, location_latitude, location_longitude
+       FROM round_groups WHERE session_id = ? ORDER BY group_number ASC`,
       s.id,
     );
     const participants: Participant[] = partRows.map((r) => ({
@@ -247,6 +282,16 @@ export async function fetchSessions(): Promise<GameSession[]> {
     const rounds: Round[] = roundRows.map((r) => ({
       roundNumber: r.round_number,
       scores: JSON.parse(r.scores_json) as Record<string, number>,
+      groupNumber: r.group_number,
+    }));
+    const groups: RoundGroup[] = groupRows.map((g) => ({
+      groupNumber: g.group_number,
+      playedAt: toPlayedAt(g.played_at),
+      location: toRoundLocation({
+        label: g.location_label,
+        latitude: g.location_latitude,
+        longitude: g.location_longitude,
+      }),
     }));
     const rules: SessionRules = {
       targetScoreEnabled: s.target_enabled === 1,
@@ -260,6 +305,7 @@ export async function fetchSessions(): Promise<GameSession[]> {
       participants,
       rules,
       rounds,
+      groups,
       winnerPlayerId: s.winner_id ?? undefined,
     });
   }
@@ -303,18 +349,75 @@ export async function updateSessionMeta(s: GameSession): Promise<void> {
   );
 }
 
-export async function insertRound(
+async function insertRoundRow(
+  db: SQLite.SQLiteDatabase,
   sessionId: string,
+  roundNumber: number,
+  scores: Record<string, number>,
+  groupNumber: number,
+): Promise<void> {
+  await db.runAsync(
+    'INSERT INTO rounds (session_id, round_number, scores_json, group_number) VALUES (?, ?, ?, ?)',
+    sessionId,
+    roundNumber,
+    JSON.stringify(scores),
+    groupNumber,
+  );
+}
+
+async function insertRoundGroupRow(
+  db: SQLite.SQLiteDatabase,
+  sessionId: string,
+  group: RoundGroup,
+): Promise<void> {
+  await db.runAsync(
+    `INSERT INTO round_groups (session_id, group_number, played_at, location_label, location_latitude, location_longitude)
+     VALUES (?, ?, ?, ?, ?, ?)`,
+    sessionId,
+    group.groupNumber,
+    group.playedAt,
+    group.location?.label ?? null,
+    group.location?.latitude ?? null,
+    group.location?.longitude ?? null,
+  );
+}
+
+export async function insertRoundGroupWithRound(
+  sessionId: string,
+  group: RoundGroup,
   roundNumber: number,
   scores: Record<string, number>,
 ): Promise<void> {
   const db = await getDb();
-  await db.runAsync(
-    'INSERT INTO rounds (session_id, round_number, scores_json) VALUES (?, ?, ?)',
+  await db.withTransactionAsync(async () => {
+    await insertRoundGroupRow(db, sessionId, group);
+    await insertRoundRow(db, sessionId, roundNumber, scores, group.groupNumber);
+  });
+}
+
+export async function insertRound(
+  sessionId: string,
+  roundNumber: number,
+  scores: Record<string, number>,
+  groupNumber: number,
+): Promise<void> {
+  const db = await getDb();
+  await insertRoundRow(db, sessionId, roundNumber, scores, groupNumber);
+}
+
+export async function updateRoundGroupRow(sessionId: string, group: RoundGroup): Promise<void> {
+  const db = await getDb();
+  const result = await db.runAsync(
+    `UPDATE round_groups SET played_at = ?, location_label = ?, location_latitude = ?, location_longitude = ?
+     WHERE session_id = ? AND group_number = ?`,
+    group.playedAt,
+    group.location?.label ?? null,
+    group.location?.latitude ?? null,
+    group.location?.longitude ?? null,
     sessionId,
-    roundNumber,
-    JSON.stringify(scores),
+    group.groupNumber,
   );
+  if (result.changes === 0) throw new Error('Babak tidak ditemukan.');
 }
 
 export async function updateRound(
@@ -333,29 +436,52 @@ export async function updateRound(
 
 export async function deleteLastRound(sessionId: string, roundNumber: number): Promise<void> {
   const db = await getDb();
-  await db.runAsync(
-    'DELETE FROM rounds WHERE session_id = ? AND round_number = ?',
-    sessionId,
-    roundNumber,
-  );
+  await db.withTransactionAsync(async () => {
+    const row = await db.getFirstAsync<{ group_number: number }>(
+      'SELECT group_number FROM rounds WHERE session_id = ? AND round_number = ?',
+      sessionId,
+      roundNumber,
+    );
+    await db.runAsync(
+      'DELETE FROM rounds WHERE session_id = ? AND round_number = ?',
+      sessionId,
+      roundNumber,
+    );
+    if (row) {
+      await db.runAsync(
+        `DELETE FROM round_groups WHERE session_id = ? AND group_number = ?
+         AND NOT EXISTS (SELECT 1 FROM rounds WHERE session_id = ? AND group_number = ?)`,
+        sessionId,
+        row.group_number,
+        sessionId,
+        row.group_number,
+      );
+    }
+  });
 }
 
 export async function resetSessionRounds(sessionId: string): Promise<void> {
   const db = await getDb();
-  await db.runAsync('DELETE FROM rounds WHERE session_id = ?', sessionId);
-  await db.runAsync(
-    'UPDATE sessions SET status = ?, winner_id = ? WHERE id = ?',
-    'ongoing',
-    null,
-    sessionId,
-  );
+  await db.withTransactionAsync(async () => {
+    await db.runAsync('DELETE FROM rounds WHERE session_id = ?', sessionId);
+    await db.runAsync('DELETE FROM round_groups WHERE session_id = ?', sessionId);
+    await db.runAsync(
+      'UPDATE sessions SET status = ?, winner_id = ? WHERE id = ?',
+      'ongoing',
+      null,
+      sessionId,
+    );
+  });
 }
 
 export async function deleteSessionRow(sessionId: string): Promise<void> {
   const db = await getDb();
-  await db.runAsync('DELETE FROM rounds WHERE session_id = ?', sessionId);
-  await db.runAsync('DELETE FROM participants WHERE session_id = ?', sessionId);
-  await db.runAsync('DELETE FROM sessions WHERE id = ?', sessionId);
+  await db.withTransactionAsync(async () => {
+    await db.runAsync('DELETE FROM rounds WHERE session_id = ?', sessionId);
+    await db.runAsync('DELETE FROM round_groups WHERE session_id = ?', sessionId);
+    await db.runAsync('DELETE FROM participants WHERE session_id = ?', sessionId);
+    await db.runAsync('DELETE FROM sessions WHERE id = ?', sessionId);
+  });
 }
 
 /** Cache JSON daftar template terakhir agar bagian template tetap tampil offline. */
@@ -570,6 +696,7 @@ export async function replaceAllData(players: Player[], sessions: GameSession[])
   const db = await getDb();
   await db.withTransactionAsync(async () => {
     await db.runAsync('DELETE FROM rounds');
+    await db.runAsync('DELETE FROM round_groups');
     await db.runAsync('DELETE FROM participants');
     await db.runAsync('DELETE FROM sessions');
     await db.runAsync('DELETE FROM players');
@@ -577,8 +704,9 @@ export async function replaceAllData(players: Player[], sessions: GameSession[])
   for (const player of players) await insertPlayer(player);
   for (const session of sessions) {
     await insertSession(session);
+    for (const group of session.groups) await insertRoundGroupRow(db, session.id, group);
     for (const round of session.rounds) {
-      await insertRound(session.id, round.roundNumber, round.scores);
+      await insertRound(session.id, round.roundNumber, round.scores, round.groupNumber);
     }
   }
 }
