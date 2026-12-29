@@ -6,6 +6,8 @@
 
 Papan skor remi untuk dimainkan bersama di satu meja. Aplikasi mobile (Android/iOS) dan web berbasis Expo, dirancang **offline-first**: pemain, sesi permainan, dan preferensi disimpan lokal di perangkat. Akun cloud, template sesi dari server, dan notifikasi push bersifat opsional; aplikasi tetap bisa dipakai penuh tanpa internet dan tanpa akun.
 
+![Tampilan beranda RemiScore](docs/screenshot-home.png)
+
 ## Daftar isi
 
 - [Fitur](#fitur)
@@ -144,6 +146,16 @@ Logika skor dan validasi murni ada di `src/scoring.ts` dan diuji unit. Data perm
 └── package.json
 ```
 
+## Akun demo
+
+Login cloud bersifat opsional; semua fitur lokal tetap berjalan tanpa akun. Untuk mencoba fitur akun dan cadangan cloud, gunakan:
+
+| Role | Email | Password |
+| --- | --- | --- |
+| Pengguna | demo@demo.com | demo1234 |
+
+Aplikasi tidak membedakan peran admin dan pengguna biasa.
+
 ## Menjalankan aplikasi
 
 ### Prasyarat
@@ -221,6 +233,7 @@ Detail lengkap, contoh payload notifikasi, dan catatan migrasi ada di [`backend/
   bunx eas-cli submit
   ```
 
+- Rilis APK (khusus mobile): unduh [`app.apk`](https://github.com/adityaberwibawa/Remi-Scoreboard/releases/latest) versi terbaru di halaman GitHub Releases. Bundle web pratinjau (`web-dist.zip`) tersedia di rilis yang sama.
 - Folder `android/` dan `ios/` dihasilkan otomatis (Continuous Native Generation). Jangan diedit manual; ubah konfigurasi native lewat `app.json` dan config plugin.
 - Perubahan ikon, splash, atau konfigurasi native perlu rebuild. Perubahan JavaScript bisa dikirim lewat EAS Update.
 - Identitas aplikasi: nama `RemiScore`, slug `pentungscore`, scheme `remiscore`, package Android `com.nba.remiscoreboard`.
@@ -239,6 +252,11 @@ Detail lengkap, contoh payload notifikasi, dan catatan migrasi ada di [`backend/
 - **Expo Go:** aplikasi dasar dan notifikasi lokal berjalan. Push notification remote tidak tersedia di Expo Go Android sejak SDK 53; listener token push dan geofence latar belakang memerlukan development build (`bunx expo run:android` atau `eas build --profile development`).
 - **Web:** peta memakai Leaflet, SQLite berjalan via wasm, dan penyimpanan aman memakai fallback `localStorage`. Biometrik, push notification, geofence latar belakang, dan pengingat mingguan tidak tersedia di web.
 - **Peta:** Leaflet dan tile OpenStreetMap dimuat dari internet sehingga peta membutuhkan koneksi.
+
+## Video marketing
+
+- Instagram (publik): https://www.instagram.com/reel/DhLGP1tNFy2/
+- Halaman pameran: https://gitkarya.rajatransform.com
 
 ## Dokumen terkait
 

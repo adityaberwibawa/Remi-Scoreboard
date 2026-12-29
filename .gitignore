@@ -2,12 +2,21 @@
 
 # dependencies
 node_modules/
+vendor/
+.venv/
+__pycache__/
 
 # Expo
 .expo/
 dist/
 web-build/
 expo-env.d.ts
+
+# Build outputs & binary rilis (upload APK ke GitHub Releases, bukan git push)
+build/
+.next/
+*.apk
+*.aab
 
 # Native
 .kotlin/
