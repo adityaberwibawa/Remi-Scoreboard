@@ -15,6 +15,7 @@ import {
   insertSession,
   replaceAllData,
   resetSessionRounds,
+  seedDemoDataIfNeeded,
   updatePlayer,
   updateRound,
   updateRoundGroupRow,
@@ -103,6 +104,7 @@ export const useStore = create<RemiState>((set, get) => ({
   loadAll: async () => {
     try {
       await getDb();
+      await seedDemoDataIfNeeded().catch(() => undefined);
       const [players, sessions] = await Promise.all([fetchPlayers(), fetchSessions()]);
       set({ players, sessions, ready: true, hasLoadedOnce: true, loadError: null });
     } catch {

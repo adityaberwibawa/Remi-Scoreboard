@@ -53,8 +53,23 @@ describe('fetchSessionTemplates', () => {
 
     const result = await fetchSessionTemplates({ baseUrl: 'https://api.test', useMock: false });
 
-    expect(result).toEqual({ templates: [MAPPED_TEMPLATE], source: 'network', cachedAt: null });
-    expect(mockedWriteCache).toHaveBeenCalledWith(JSON.stringify([MAPPED_TEMPLATE]));
+    expect(result.source).toBe('network');
+    expect(result.cachedAt).toBeNull();
+    expect(result.templates[0]).toEqual(MAPPED_TEMPLATE);
+    expect(result.templates.length).toBeGreaterThanOrEqual(6);
+    expect(mockedWriteCache).toHaveBeenCalledWith(JSON.stringify(result.templates));
+  });
+
+  it('melengkapi template server yang kurang dengan contoh lokal tanpa duplikat', async () => {
+    mockedRequestJson.mockResolvedValue([
+      { ...RAW_TEMPLATE, id: 1, name: 'Remi Santai' },
+      { ...RAW_TEMPLATE, id: 2, name: 'Remi Compe' },
+    ]);
+
+    const result = await fetchSessionTemplates({ baseUrl: 'https://api.test', useMock: false });
+
+    expect(result.templates).toHaveLength(6);
+    expect(new Set(result.templates.map((t) => t.title)).size).toBe(6);
   });
 
   it('memakai cache hanya untuk gangguan sementara', async () => {
@@ -126,7 +141,7 @@ describe('fetchSessionTemplates', () => {
     const result = await fetchSessionTemplates({ useMock: true });
 
     expect(result.source).toBe('mock');
-    expect(result.templates.length).toBeGreaterThan(0);
+    expect(result.templates).toHaveLength(6);
     expect(mockedRequestJson).not.toHaveBeenCalled();
   });
 });

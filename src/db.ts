@@ -1,6 +1,7 @@
 /** Lapisan SQLite: skema + CRUD. Sumber kebenaran persistensi (offline-first). */
 import * as SQLite from 'expo-sqlite';
 import { toPlayedAt, toRoundLocation } from './roundGroup';
+import { buildDemoSeed, DEMO_SEED_KEY, shouldSeedDemoData } from './seed';
 import { deriveStatsEffect, parseStatsEffectJson } from './sessionStats';
 import type {
   AvatarColorStyle,
@@ -124,6 +125,10 @@ async function migrate(db: SQLite.SQLiteDatabase): Promise<void> {
       inside INTEGER NOT NULL,
       updated_at TEXT NOT NULL
     );
+    CREATE TABLE IF NOT EXISTS app_meta (
+      key TEXT PRIMARY KEY NOT NULL,
+      value TEXT NOT NULL
+    );
   `);
   const roundColumns = await db.getAllAsync<{ name: string }>('PRAGMA table_info(rounds)');
   if (!roundColumns.some((column) => column.name === 'group_number')) {
@@ -179,8 +184,7 @@ export async function fetchPlayers(): Promise<Player[]> {
   return rows.map(rowToPlayer);
 }
 
-export async function insertPlayer(p: Player): Promise<void> {
-  const db = await getDb();
+async function insertPlayerRow(db: SQLite.SQLiteDatabase, p: Player): Promise<void> {
   await db.runAsync(
     `INSERT INTO players (id, name, avatar_type, avatar_color, avatar_photo, suit, games_played, wins, is_dealer, created_at)
      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
@@ -195,6 +199,10 @@ export async function insertPlayer(p: Player): Promise<void> {
     p.isDealer ? 1 : 0,
     p.createdAt,
   );
+}
+
+export async function insertPlayer(p: Player): Promise<void> {
+  await insertPlayerRow(await getDb(), p);
 }
 
 async function updatePlayerRow(db: SQLite.SQLiteDatabase, p: Player): Promise<void> {
@@ -330,8 +338,7 @@ export async function fetchSessions(): Promise<GameSession[]> {
   return sessions;
 }
 
-export async function insertSession(s: GameSession): Promise<void> {
-  const db = await getDb();
+async function insertSessionRow(db: SQLite.SQLiteDatabase, s: GameSession): Promise<void> {
   await db.runAsync(
     `INSERT INTO sessions (id, title, created_at, status, target_enabled, target_score, winner_id, stats_effect_json)
      VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
@@ -355,6 +362,10 @@ export async function insertSession(s: GameSession): Promise<void> {
       p.isActive ? 1 : 0,
     );
   }
+}
+
+export async function insertSession(s: GameSession): Promise<void> {
+  await insertSessionRow(await getDb(), s);
 }
 
 async function updateSessionMetaRow(db: SQLite.SQLiteDatabase, s: GameSession): Promise<void> {
@@ -605,8 +616,10 @@ export async function readGeofenceZone(): Promise<GeofenceZone | null> {
   };
 }
 
-export async function saveGeofenceZone(zone: GeofenceZone): Promise<void> {
-  const db = await getDb();
+async function saveGeofenceZoneRow(
+  db: SQLite.SQLiteDatabase,
+  zone: GeofenceZone,
+): Promise<void> {
   await db.runAsync(
     `INSERT INTO geofence_zone (id, name, latitude, longitude, radius, enabled, updated_at)
      VALUES (1, ?, ?, ?, ?, ?, ?)
@@ -624,6 +637,10 @@ export async function saveGeofenceZone(zone: GeofenceZone): Promise<void> {
     zone.enabled ? 1 : 0,
     zone.updatedAt,
   );
+}
+
+export async function saveGeofenceZone(zone: GeofenceZone): Promise<void> {
+  await saveGeofenceZoneRow(await getDb(), zone);
 }
 
 export async function deleteGeofenceZone(): Promise<void> {
@@ -760,6 +777,73 @@ export async function clearGeofenceEvents(): Promise<void> {
 export async function clearGeofenceState(): Promise<void> {
   const db = await getDb();
   await db.runAsync('DELETE FROM geofence_state');
+}
+
+/**
+ * Isi data contoh sekali saat database lokal masih kosong. Marker di app_meta
+ * mencegah pengisian ulang setelah pengguna menghapus data.
+ */
+export async function seedDemoDataIfNeeded(): Promise<void> {
+  const db = await getDb();
+  const marker = await db.getFirstAsync<{ value: string }>(
+    'SELECT value FROM app_meta WHERE key = ?',
+    DEMO_SEED_KEY,
+  );
+  const counts = await db.getFirstAsync<{ players: number; sessions: number; zones: number }>(
+    `SELECT
+      (SELECT COUNT(*) FROM players) AS players,
+      (SELECT COUNT(*) FROM sessions) AS sessions,
+      (SELECT COUNT(*) FROM geofence_zone) AS zones`,
+  );
+  const shouldSeed = shouldSeedDemoData({
+    seeded: Boolean(marker),
+    players: Number(counts?.players ?? 0),
+    sessions: Number(counts?.sessions ?? 0),
+    zones: Number(counts?.zones ?? 0),
+  });
+  if (!shouldSeed) {
+    if (!marker) {
+      await db.runAsync(
+        'INSERT OR IGNORE INTO app_meta (key, value) VALUES (?, ?)',
+        DEMO_SEED_KEY,
+        new Date().toISOString(),
+      );
+    }
+    return;
+  }
+
+  const seed = buildDemoSeed();
+  await db.withTransactionAsync(async () => {
+    for (const player of seed.players) await insertPlayerRow(db, player);
+    for (const session of seed.sessions) {
+      await insertSessionRow(db, session);
+      for (const group of session.groups) await insertRoundGroupRow(db, session.id, group);
+      for (const round of session.rounds) {
+        await insertRoundRow(db, session.id, round.roundNumber, round.scores, round.groupNumber);
+      }
+    }
+    await saveGeofenceZoneRow(db, seed.zone);
+    for (const event of seed.events) {
+      await db.runAsync(
+        'INSERT INTO geofence_events (type, latitude, longitude, occurred_at) VALUES (?, ?, ?, ?)',
+        event.type,
+        event.latitude,
+        event.longitude,
+        event.occurredAt,
+      );
+    }
+    await db.runAsync(
+      `INSERT INTO template_cache (id, payload, updated_at) VALUES (1, ?, ?)
+       ON CONFLICT(id) DO UPDATE SET payload = excluded.payload, updated_at = excluded.updated_at`,
+      JSON.stringify(seed.templates),
+      new Date().toISOString(),
+    );
+    await db.runAsync(
+      'INSERT INTO app_meta (key, value) VALUES (?, ?)',
+      DEMO_SEED_KEY,
+      new Date().toISOString(),
+    );
+  });
 }
 
 /** Ganti seluruh data lokal dengan snapshot cloud (pulihkan cadangan). */

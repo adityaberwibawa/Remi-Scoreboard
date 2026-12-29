@@ -84,7 +84,7 @@ Token yang dilaporkan Expo sebagai `DeviceNotRegistered` dihapus otomatis dari d
    - `supabase/003_user_snapshots.sql` (cadangan cloud per akun),
    - `supabase/004_supabase_auth.sql` (migrasi ke Supabase Auth: ganti FK `user_snapshots` ke `auth.users` dan hapus tabel akun custom),
    - `supabase/005_push_tokens.sql` (tabel token Expo Push per perangkat),
-   - `supabase/006_reset_templates.sql` (reset data template sesi: hapus semua lalu isi 2 template baru).
+   - `supabase/006_reset_templates.sql` (reset data template sesi: hapus semua lalu isi 6 template baru).
 3. Dari **Project Settings > API Keys**, salin Project URL, publishable key (`sb_publishable_...`), dan secret key (`sb_secret_...`). Jangan pernah menaruh secret key di aplikasi Expo. Backend juga masih menerima nama variabel lama `SUPABASE_SERVICE_ROLE_KEY` untuk transisi.
 4. **Authentication → Sign In / Providers → Email**: matikan *Confirm email* bila tidak memerlukan verifikasi inbox (aplikasi tetap menangani kasus verifikasi aktif).
 

@@ -11,6 +11,7 @@ import {
   insertRoundGroupWithRound,
   replaceAllData,
   resetSessionRounds,
+  seedDemoDataIfNeeded,
   updatePlayer,
   updateRoundGroupRow,
   updateSessionMeta,
@@ -33,6 +34,7 @@ jest.mock('../db', () => ({
   insertSession: jest.fn(),
   replaceAllData: jest.fn(),
   resetSessionRounds: jest.fn(),
+  seedDemoDataIfNeeded: jest.fn(),
   updatePlayer: jest.fn(),
   updateRound: jest.fn(),
   updateRoundGroupRow: jest.fn(),
@@ -50,6 +52,7 @@ const mockedDeleteRoundGroupAndSave = jest.mocked(deleteRoundGroupAndSave);
 const mockedInsertRound = jest.mocked(insertRound);
 const mockedInsertRoundGroupWithRound = jest.mocked(insertRoundGroupWithRound);
 const mockedResetSessionRounds = jest.mocked(resetSessionRounds);
+const mockedSeedDemoData = jest.mocked(seedDemoDataIfNeeded);
 const mockedUpdateRoundGroupRow = jest.mocked(updateRoundGroupRow);
 const mockedUpdateSessionMeta = jest.mocked(updateSessionMeta);
 const mockedClearDealerExcept = jest.mocked(clearDealerExcept);
@@ -101,6 +104,7 @@ describe('useStore', () => {
     mockedInsertRound.mockResolvedValue(undefined);
     mockedInsertRoundGroupWithRound.mockResolvedValue(undefined);
     mockedResetSessionRounds.mockResolvedValue(undefined);
+    mockedSeedDemoData.mockResolvedValue(undefined);
     mockedUpdateRoundGroupRow.mockResolvedValue(undefined);
     mockedUpdateSessionMeta.mockResolvedValue(undefined);
   });
@@ -117,6 +121,7 @@ describe('useStore', () => {
     expect(state.loadError).toBeNull();
     expect(state.players).toEqual([PLAYER]);
     expect(state.sessions).toEqual([SESSION]);
+    expect(mockedSeedDemoData).toHaveBeenCalledTimes(1);
   });
 
   it('melaporkan loadError saat database gagal dibuka', async () => {
