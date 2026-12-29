@@ -39,6 +39,15 @@ export interface CachedTemplates {
 
 const MOCK_DELAY_MS = 400;
 
+/** Lengkapi template server dengan contoh lokal agar daftar demo tetap minimal 6 baris. */
+function withDemoTemplates(templates: SessionTemplate[]): SessionTemplate[] {
+  const knownTitles = new Set(templates.map((t) => t.title.trim().toLowerCase()));
+  const missing = mapServerTemplateList(MOCK_SERVER_TEMPLATES).filter(
+    (t) => !knownTitles.has(t.title.trim().toLowerCase()),
+  );
+  return missing.length > 0 ? [...templates, ...missing] : templates;
+}
+
 /** Base URL backend dari env build-time (trailing slash dibuang). */
 export const DEFAULT_BASE_URL = process.env.EXPO_PUBLIC_API_URL?.replace(/\/+$/, '') ?? '';
 /** Tanpa base URL → demo pakai mock lokal agar aplikasi tetap berfungsi. */
@@ -121,10 +130,11 @@ export async function fetchSessionTemplates(
     if (!Array.isArray(data)) {
       throw new ApiError({ kind: 'parse', message: 'Respon server bukan daftar template.' });
     }
-    const templates = mapServerTemplateList(data);
-    if (data.length > 0 && templates.length === 0) {
+    const mapped = mapServerTemplateList(data);
+    if (data.length > 0 && mapped.length === 0) {
       throw new ApiError({ kind: 'parse', message: 'Format template dari server tidak dikenali.' });
     }
+    const templates = withDemoTemplates(mapped);
     await saveTemplateCache(templates);
     return { templates, source: 'network', cachedAt: null };
   } catch (error) {

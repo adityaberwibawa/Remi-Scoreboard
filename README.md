@@ -37,7 +37,8 @@ Papan skor remi untuk dimainkan bersama di satu meja. Aplikasi mobile (Android/i
 
 - Daftar pemain tetap dengan avatar inisial berwarna atau foto dari galeri, suit (♠ ♥ ♦ ♣), statistik main/menang, dan pengaturan dealer.
 - Template sesi dimuat dari endpoint `/api/templates` dengan cache SQLite: tampil dari cache lebih dulu, memperbarui saat online, dan memuat ulang otomatis ketika koneksi kembali atau aplikasi aktif lagi.
-- Tanpa `EXPO_PUBLIC_API_URL`, template memakai data mock lokal (Remi Santai dan Remi Compe) sehingga aplikasi tetap berfungsi.
+- Tanpa `EXPO_PUBLIC_API_URL`, template memakai 6 contoh lokal sehingga aplikasi tetap berfungsi; template server yang belum lengkap juga dilengkapi contoh lokal.
+- Saat pertama dibuka dan database lokal masih kosong, aplikasi mengisi data contoh (8 pemain, 7 sesi dengan ronde dan skor, 1 area geofence, 6 riwayat transisi) agar langsung siap dipamerkan. Data yang sudah ada tidak ditimpa dan pengisian hanya terjadi sekali.
 
 ### Lokasi dan geofence
 
