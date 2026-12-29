@@ -3,6 +3,7 @@
     "name": "RemiScore",
     "slug": "pentungscore",
     "version": "1.0.0",
+    "description": "Papan skor remi offline-first untuk 2-6 pemain dengan klasemen, riwayat sesi, dan cadangan cloud opsional.",
     "scheme": "remiscore",
     "orientation": "default",
     "icon": "./assets/icon.png",
