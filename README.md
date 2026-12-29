@@ -217,7 +217,7 @@ Detail lengkap, contoh payload notifikasi, dan catatan migrasi ada di [`backend/
 
   ```sh
   bunx eas-cli build --profile preview     # APK internal
-  bunx eas-cli build --profile production  # AAB Android
+  bunx eas-cli build --profile production  # APK Android
   bunx eas-cli submit
   ```
 
